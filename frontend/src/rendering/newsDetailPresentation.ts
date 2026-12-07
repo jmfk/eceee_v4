@@ -2,7 +2,7 @@ import DOMPurify from 'isomorphic-dompurify'
 import type { RenderWidgetModel } from './types'
 
 const text = (html: string) => DOMPurify.sanitize(html.replace(/<\/(?:p|div|h[1-6]|li)>/gi, '$& '), { RETURN_DOM: true })
-    .textContent?.normalize('NFKC').replace(/\s+/g, ' ').trim() || ''
+    ?.textContent?.normalize('NFKC').replace(/\s+/g, ' ').trim() || ''
 
 /** Remove only a repeated leading headline, on a presentation copy of the body. */
 export const newsDetailPresentation = (title: string, summary: string, html: string, slots: Record<string, RenderWidgetModel[]>, structured: boolean) => {
