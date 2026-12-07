@@ -93,9 +93,9 @@
     background: #eff6ff;
     color: #1d4ed8;
 }
-/* Portalled results float over editor panels instead of expanding their layout. */
+/* Float above fixed editors (10000) and below confirmation dialogs (10060). */
 .classification-picker-options {
-    z-index: 100;
+    z-index: 10050;
     width: var(--input-width);
     max-height: min(240px, var(--available-height, 240px));
     overflow-y: auto;

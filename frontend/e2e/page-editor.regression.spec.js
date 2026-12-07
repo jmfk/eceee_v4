@@ -347,7 +347,7 @@ test.describe('page editor regressions', () => {
     await page.getByPlaceholder('Page Title').fill('Unpublished draft title')
     await page.getByPlaceholder('page-url-slug').fill('unpublished-draft-slug')
     await page.getByLabel('Find a tag').fill('Energy')
-    await page.getByRole('button', { name: 'Energy efficiency', exact: true }).click()
+    await page.getByRole('option', { name: 'Energy efficiency', exact: true }).click()
     await saveCurrentVersion(page)
 
     expect(editorState.savedPages).toHaveLength(0)
