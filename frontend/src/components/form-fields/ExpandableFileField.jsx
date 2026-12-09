@@ -188,7 +188,9 @@ const ExpandableFileField = ({
                     }
 
                     if (tagTerms.length > 0) {
-                        searchParams.tag_names = tagTerms.map(term => term.value)
+                        searchParams.classification_ids = tagTerms.map(term => term.id)
+                        searchParams.classification_match = 'all'
+                        searchParams.include_descendants = false
                     }
 
                     return searchParams

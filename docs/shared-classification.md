@@ -32,6 +32,8 @@ Listfilter accepterar upprepade eller kommaseparerade `classification_ids`; `inc
 
 Överföringspaket innehåller termernas typ, hierarki, alternativa namn, status, hänvisning och ordning. Importen mappar till destinationens identiteter och rättigheter; konflikter stoppar importen. Checkpoint-återställning återställer ordnade tilldelningar och kompatibilitetsfält. Nytillkomna klassificeringsidentiteter behålls spårbara och oanvända termer arkiveras i stället för att raderas.
 
+Media Manager och bildväljare hämtar taggförslag från taxonomin med `use=media_files` (filer) eller `use=media_collections` (samlingar) och `status=approved`. Valda taggar filtreras på UUID med `classification_match=all` och `include_descendants=false`: varje vald tagg måste finnas på filen. Söktexten töms när ett taggförslag väljs. Utan `classification_match=all` behåller listfiltren sitt standardbeteende och matchar någon av de valda taggarna.
+
 ## Förberedelser och stoppvillkor
 
 Använd först en isolerad återställd kopia av representativa data och därefter staging. Enhetstester med fixtures är inte bevis på att produktionsdata kan migreras utan manuell klassificering. Inventera alla berörda namespaces och identifiera tenantägaren som får aktivera respektive namespace.

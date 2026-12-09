@@ -592,7 +592,9 @@ const CollectionFilesView_OLD = ({ collection, namespace, onBack }) => {
 
                 // Add tag searches (multiple allowed, work as AND)
                 if (tagTerms.length > 0) {
-                    params.tag_names = tagTerms.map(term => term.value);
+                    params.classification_ids = tagTerms.map(term => term.id);
+                    params.classification_match = 'all';
+                    params.include_descendants = false;
                 }
 
                 // Add file type filter if selected
@@ -723,7 +725,9 @@ const CollectionFilesView_OLD = ({ collection, namespace, onBack }) => {
                 availableParams.text_search = textTerms[0].value;
             }
             if (tagTerms.length > 0) {
-                availableParams.tag_names = tagTerms.map(term => term.value);
+                availableParams.classification_ids = tagTerms.map(term => term.id);
+                availableParams.classification_match = 'all';
+                availableParams.include_descendants = false;
             }
             if (selectedFileType) {
                 availableParams.file_type = selectedFileType;

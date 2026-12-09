@@ -41,7 +41,7 @@ vi.mock('../media/MediaSearchWidget', () => ({
             />
             <button
                 type="button"
-                onClick={() => onChange([{ value: 'nature', type: 'tag' }])}
+                onClick={() => onChange([{ id: 'a7307ab6-9375-4855-a29f-6d51b9ae1c2a', value: 'nature', type: 'tag' }])}
             >
                 Add nature tag
             </button>
@@ -384,7 +384,9 @@ describe('MediaBrowser', () => {
 
         await waitFor(() => {
             expect(mediaApi.search.search).toHaveBeenCalledWith(expect.objectContaining({
-                tag_names: ['nature'],
+                classification_ids: ['a7307ab6-9375-4855-a29f-6d51b9ae1c2a'],
+                classification_match: 'all',
+                include_descendants: false,
             }))
         })
     })
