@@ -188,6 +188,7 @@ const reviewedSwedish = {
     'Failed to switch workspace': 'Det gick inte att byta arbetsyta',
     'Switching…': 'Byter…',
     'Change Password': 'Byt lösenord',
+    'Could not send the password reset email. Please contact support or an administrator.': 'Kunde inte skicka återställningsmejlet. Kontakta support eller en administratör.',
     'Current Password': 'Nuvarande lösenord',
     'New Password': 'Nytt lösenord',
     'Confirm New Password': 'Bekräfta nytt lösenord',
