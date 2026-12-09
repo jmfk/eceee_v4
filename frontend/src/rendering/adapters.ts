@@ -415,6 +415,11 @@ export const createDesignerRenderModel = ({
             preview: true,
             themeWidgetTypes: workspace?.widgetTypes || workspace?.themeConfig?.widget_types || workspace?.themeConfig?.widgetTypes,
             componentStyles: Object.fromEntries((workspace?.catalog?.componentStyles || []).map((style: any) => [style.key, style])),
+            imageStyles: {
+                ...(workspace?.themeConfig?.galleryStyles || workspace?.themeConfig?.gallery_styles || {}),
+                ...(workspace?.themeConfig?.carouselStyles || workspace?.themeConfig?.carousel_styles || {}),
+                ...(workspace?.themeConfig?.imageStyles || workspace?.themeConfig?.image_styles || {}),
+            },
         },
         themeCss: themeCss || '',
         fontUrl,

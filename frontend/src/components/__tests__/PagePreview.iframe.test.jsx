@@ -35,8 +35,10 @@ describe('PagePreview iframe', () => {
     it('sends unsaved local widgets to the React frame', async () => {
         renderWithProviders(<PagePreview
             webpageData={{ id: 86, hostnames: [] }}
-            pageVersionData={{ id: 83, widgets: { main: [] }, codeLayout: 'main_layout' }}
-            localWidgets={{ main: [{ id: 'draft-heading', type: 'easy_widgets.HeadlineWidget', config: { content: 'Unsaved heading' } }] }}
+            pageVersionData={{ id: 83, widgets: { main: [] }, codeLayout: 'main_layout', effectiveTheme: {
+                imageStyles: { partners: { template: '<h4>{{title}}</h4>' } },
+            } }}
+            localWidgets={{ main: [{ id: 'draft-heading', type: 'easy_widgets.ImageWidget', config: { title: 'Unsaved heading', imageStyle: 'partners' } }] }}
         />)
 
         const iframe = await screen.findByTitle('Page Preview')
@@ -52,7 +54,8 @@ describe('PagePreview iframe', () => {
             source: 'eceee-render-host',
             action: 'render',
             model: expect.objectContaining({
-                slots: expect.objectContaining({ main: [expect.objectContaining({ id: 'draft-heading', config: expect.objectContaining({ content: 'Unsaved heading' }) })] }),
+                slots: expect.objectContaining({ main: [expect.objectContaining({ id: 'draft-heading', config: expect.objectContaining({ title: 'Unsaved heading' }) })] }),
+                context: expect.objectContaining({ imageStyles: { partners: { template: '<h4>{{title}}</h4>' } } }),
             }),
         }), '*'))
     })

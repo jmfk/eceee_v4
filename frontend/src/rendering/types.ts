@@ -44,6 +44,7 @@ export interface RenderContext {
     simulatedPath?: string
     renderRoutePrefix?: string
     componentStyles?: Record<string, Record<string, any>>
+    imageStyles?: Record<string, Record<string, any>>
     publicForms?: {
         endpointBase: string
         pagePath: string

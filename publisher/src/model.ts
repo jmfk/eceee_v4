@@ -208,6 +208,7 @@ export interface PublishedPageModel {
     queryParams?: Record<string, string | string[]>;
     themeWidgetTypes?: import("../../frontend/src/rendering/themeWidgets").ThemeWidgetDocument;
     componentStyles: Record<string, Record<string, unknown>>;
+    imageStyles?: Record<string, Record<string, unknown>>;
     publicForms: {
       endpointBase: string;
       pagePath: string;
@@ -1071,6 +1072,7 @@ async function buildSpecialPageModel(
       simulatedPath: normalizedPath + (normalizedPath === '/' ? '' : '/'),
       themeWidgetTypes: theme?.widget_types,
       componentStyles: theme?.component_styles ?? {},
+      imageStyles: { ...theme?.gallery_styles, ...theme?.carousel_styles, ...theme?.image_styles },
       publicForms: {
         endpointBase: `/api/forms/${encodeURIComponent(root.id)}`,
         pagePath: normalizedPath,
@@ -1213,6 +1215,7 @@ export async function buildPublishedPageModel(db: ReadDb, hostname: string, path
         simulatedPath: '/' + segments.join('/') + (segments.length ? '/' : ''),
         themeWidgetTypes: theme?.widget_types,
       componentStyles: theme?.component_styles ?? {},
+        imageStyles: { ...theme?.gallery_styles, ...theme?.carousel_styles, ...theme?.image_styles },
         publicForms: {
           endpointBase: `/api/forms/${encodeURIComponent(current.id)}`,
           pagePath: '/' + segments.join('/'),

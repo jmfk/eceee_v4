@@ -65,6 +65,25 @@ const reader: PageReader = {
 const db: ReadDb = { withSnapshot: async read => read(reader) };
 
 describe('public resolution', () => {
+  it('passes named image styles and the saved widget title to the public renderer', async () => {
+    const partners = { template: '<h4>{{title}}</h4>', variables: { title: 'Style default' } };
+    const imageReader: PageReader = {
+      ...reader,
+      theme: async () => ({ ...theme, image_styles: { partners } }),
+      version: async (id, at) => id === article.id ? version({
+        ...versions[id], widgets: { main: [{
+          id: 'partners', type: 'easy_widgets.ImageWidget',
+          config: { title: 'Our 2027 Partners', imageStyle: 'partners', image: { url: '/partner.png' } },
+        }] },
+      }) : reader.version(id, at),
+    };
+    const model = await buildPublishedPageModel({ withSnapshot: async read => read(imageReader) },
+      'example.org', '/news/story', new Date('2026-06-01'));
+    expect(model?.context.imageStyles?.partners).toEqual(partners);
+    expect(model?.slots.main[0].config.title).toBe('Our 2027 Partners');
+    expect(model?.slots.main[0].config.imageStyle).toBe('partners');
+  });
+
   it('resolves News Flash priority and latest stories with the configured detail path', async () => {
     const item = (id: string, priority = false): PublishedObject => ({
       id, title: `Story ${id}`, slug: `story-${id}`,

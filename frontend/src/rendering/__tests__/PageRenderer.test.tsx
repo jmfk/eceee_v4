@@ -5,6 +5,49 @@ import { createPageRenderModel } from '../adapters'
 import { getRenderFixture, RENDER_WIDGET_FIXTURES } from '../fixtures'
 
 describe('PageRenderer', () => {
+    it('renders an editable title in a named gallery style', () => {
+        const image = getRenderFixture('easy_widgets.ImageWidget')!
+        image.config = { ...image.config, title: 'Our <2027> Partners', imageStyle: 'partners' }
+        image.config.image.title = 'Partner logo'
+        image.config.image.srcSet = '/partner-2x.png 2x'
+        const context = { imageStyles: { partners: {
+            styleType: 'gallery',
+            variables: { title: 'Old default' },
+            template: '{{#title}}<h4 class="partner-images-heading">{{title}}</h4>{{/title}}<div class="partner-images">{{#images}}<img src="{{url}}" srcset="{{srcset}}" title="{{title}}">{{/images}}</div>',
+        } } }
+        const { container, rerender } = render(<PageRenderer model={createPageRenderModel({ widgets: { main: [image] }, context })} />)
+        expect(screen.getByRole('heading', { name: 'Our <2027> Partners' })).toBeVisible()
+        expect(container.querySelector('.partner-images img')).toHaveAttribute('title', 'Partner logo')
+        expect(container.querySelector('.partner-images img')).toHaveAttribute('srcset', '/partner-2x.png 2x')
+        image.config.title = ''
+        rerender(<PageRenderer model={createPageRenderModel({ widgets: { main: [image] }, context })} />)
+        expect(container.querySelector('.partner-images-heading')).toBeNull()
+        expect(container.querySelector('.partner-images img')).toBeTruthy()
+    })
+
+    it.each(['carousel', undefined])('retains the working carousel controls with styleType %s', styleType => {
+        const model = createPageRenderModel({ widgets: { main: [{ id: 'carousel', type: 'easy_widgets.ImageWidget', config: {
+            displayType: 'carousel', imageStyle: 'slides',
+            mediaItems: [{ url: '/first.png', title: 'First' }, { url: '/second.png', title: 'Second' }],
+        } }] }, context: { imageStyles: { slides: { styleType, template: '<div>Custom carousel</div>' } } } })
+        const { container } = render(<PageRenderer model={model} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Next slide' }))
+        expect(container.querySelector('.carousel-track')).toHaveStyle({ transform: 'translateX(-100%)' })
+    })
+
+    it('preserves image alt text and grid variables in sanitized gallery templates', () => {
+        const model = createPageRenderModel({ widgets: { main: [{ id: 'grid', type: 'easy_widgets.ImageWidget', config: {
+            imageStyle: 'grid-gallery', image: { url: '/partner.png', altText: 'Partner organisation' },
+        } }] }, context: { imageStyles: { 'grid-gallery': {
+            variables: { columns: { type: 'number', default: 4 } },
+            template: '<div class="gallery-grid" style="grid-template-columns: repeat({{columns}}, 1fr)" onclick="alert(1)">{{#images}}<img src="{{url}}" alt="{{alt}}" onerror="alert(1)">{{/images}}</div><script>alert(1)</script>',
+        } } } })
+        const { container } = render(<PageRenderer model={model} />)
+        expect(screen.getByRole('img', { name: 'Partner organisation' })).toHaveAttribute('src', '/partner.png')
+        expect(container.querySelector('.gallery-grid')).toHaveStyle({ gridTemplateColumns: 'repeat(4, 1fr)' })
+        expect(container.querySelector('[onclick],[onerror],script')).toBeNull()
+    })
+
     it('opts into boxed articles and compact related lists without changing ordinary widgets', () => {
         const model = createPageRenderModel({ widgets: { main: [
             { id: 'detail', type: 'easy_widgets.NewsDetailWidget', config: { boxed: true, showMetadata: false, showObjectType: false }, data: { status: 'ready', item: { id: '1', title: 'Selected story', data: { content: '<p>Body</p>' } } } },

@@ -24,6 +24,10 @@ Confirm the current contract in:
 
 Common context includes `images`, `imageCount`, `multipleImages`, caption/lightbox flags, and all style variables. Each image provides processed URLs, alt text, caption metadata, dimensions, and responsive data when available. Do not assume arbitrary widget config is exposed to a named Image Style template.
 
+The Image widget's optional **Title** field is exposed as root-level `title` in gallery and carousel templates. Use `{{#title}}<h4 class="partner-images-heading">{{title}}</h4>{{/title}}` outside `{{#images}}` for an editable heading. Inside the image loop, `title` continues to refer to the image's own title. The widget value overrides `variables.title`; missing/null inherits the style value and an empty string explicitly suppresses it. Keep double braces so editor-entered text is escaped.
+
+The TypeScript page renderer applies named gallery templates. Named carousel templates still use its existing interactive carousel renderer; arbitrary carousel template behavior is not implemented by this title change.
+
 ## Size and alignment with existing code
 
 To let an editor choose size and alignment without product-code changes, create clearly named style variants. The selected style supplies fixed variables such as:

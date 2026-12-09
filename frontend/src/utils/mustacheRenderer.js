@@ -1,5 +1,10 @@
 import Mustache from 'mustache'
 
+const imageStyleValues = variables => Object.fromEntries(Object.entries(variables || {}).map(([name, value]) => [
+    name,
+    value && typeof value === 'object' && Object.hasOwn(value, 'default') ? value.default : value
+]))
+
 /**
  * Render Mustache template with context
  */
@@ -17,8 +22,9 @@ export function renderMustache(template, context) {
  * Prepare gallery context for rendering
  */
 export function prepareGalleryContext(images, config, styleVars = {}, lightboxConfig = {}) {
+    styleVars = imageStyleValues(styleVars)
     // Add index to images
-    const indexedImages = images.map((img, i) => ({ ...img, index: i }))
+    const indexedImages = images.map((img, i) => ({ ...img, title: img.title ?? '', index: i }))
 
     return {
         images: indexedImages,
@@ -30,8 +36,9 @@ export function prepareGalleryContext(images, config, styleVars = {}, lightboxCo
         lightboxCloseIcon: lightboxConfig.closeIcon || '',
         lightboxPrevIcon: lightboxConfig.prevIcon || '',
         lightboxNextIcon: lightboxConfig.nextIcon || '',
-        columns: styleVars.columns ?? 3,
-        ...styleVars
+        ...styleVars,
+        columns: config.galleryColumns ?? config.gallery_columns ?? styleVars.columns ?? 3,
+        title: config.title ?? styleVars.title ?? ''
     }
 }
 
@@ -39,7 +46,8 @@ export function prepareGalleryContext(images, config, styleVars = {}, lightboxCo
  * Prepare carousel context for rendering
  */
 export function prepareCarouselContext(images, config, styleVars = {}) {
-    const indexedImages = images.map((img, i) => ({ ...img, index: i }))
+    styleVars = imageStyleValues(styleVars)
+    const indexedImages = images.map((img, i) => ({ ...img, title: img.title ?? '', index: i }))
 
     return {
         images: indexedImages,
@@ -48,7 +56,8 @@ export function prepareCarouselContext(images, config, styleVars = {}) {
         showCaptions: config.showCaptions ?? true,
         autoPlay: config.autoPlay ?? false,
         autoPlayInterval: config.autoPlayInterval ?? 3,
-        ...styleVars
+        ...styleVars,
+        title: config.title ?? styleVars.title ?? ''
     }
 }
 

@@ -118,6 +118,17 @@ class ImageConfig(BaseModel):
             "placeholder": "Default",
         },
     )
+    title: Optional[str] = Field(
+        None,
+        description="Optional heading displayed by image styles that support a title",
+        json_schema_extra={
+            "component": "TextInput",
+            "title": "Title",
+            "order": 2,
+            "group": "Content",
+            "editorPrimary": True,
+        },
+    )
     showCaptions: Optional[bool] = Field(
         None,
         description="Override style default: Display captions",

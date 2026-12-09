@@ -75,6 +75,7 @@ describe('direct render URL', () => {
                 data: {
                     effectiveTheme: {
                         colors: { brand: '#123456' },
+                        image_styles: { partners: { template: '<h4>{{title}}</h4>' } },
                         layouts: {
                             items: [{ key: 'historical_layout', slots: {} }],
                         },
@@ -93,6 +94,7 @@ describe('direct render URL', () => {
         expect(model.layout).toBe('historical_layout')
         expect(model.themeCss).toContain('--brand: #123456')
         expect(model.themeCss).toContain('--historicalSpacing: 2rem')
+        expect(model.context.imageStyles).toEqual({ partners: { template: '<h4>{{title}}</h4>' } })
         expect(model.context).toMatchObject({
             tenantId: 'theme-tenant',
             siteId: 12,

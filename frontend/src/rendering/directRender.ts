@@ -107,6 +107,11 @@ export const buildResolvedRenderModel = async ({
             simulatedPath,
             renderRoutePrefix: `/_render/${resolved.siteId}`,
             themeWidgetTypes: theme?.widgetTypes || theme?.widget_types,
+            imageStyles: {
+                ...(theme?.galleryStyles || theme?.gallery_styles || {}),
+                ...(theme?.carouselStyles || theme?.carousel_styles || {}),
+                ...(theme?.imageStyles || theme?.image_styles || {}),
+            },
             componentStyles: theme?.componentStyles
                 || theme?.component_styles
                 || {},
