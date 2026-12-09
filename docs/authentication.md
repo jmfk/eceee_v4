@@ -45,6 +45,8 @@ Register the HTTPS CMS domain and return URL on Apple's Services ID, associated 
 
 Caddy and frontend Nginx route `/_allauth/`, `/accounts/` and `/csrf-token/` to Django. Vite proxies the two authentication namespaces as well. Configure allowed hosts/CSRF trusted origins for the actual CMS origin, secure HttpOnly sessions over HTTPS, and preserve the external HTTPS scheme at the trusted reverse proxy. Rate limiting uses allauth's default untrusted-forwarded-header behavior; only configure trusted proxy settings after verifying the environment's actual proxy chain.
 
+On the production app and admin hosts, Caddy redirects the legacy `/accounts/password/reset` address (with or without a trailing slash) to `https://app.<DOMAIN>/login?resetPassword=1` with HTTP 302. Other `/accounts/` routes retain their existing handling.
+
 WebAuthn requires a secure browser context and an RP ID matching the CMS hostname. Credentials remain bound to that RP ID. An intentional hostname/RP-ID change requires a migration/re-enrollment plan. Apple needs a registered HTTPS test hostname for live acceptance; a localhost-only test does not prove Apple integration.
 
 ## Interfaces and legacy automation

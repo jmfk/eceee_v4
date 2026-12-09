@@ -63,12 +63,21 @@ summerstudy.{$DOMAIN}, industry.{$DOMAIN} {
 # Django Admin Site
 admin.{$DOMAIN} {
     encode gzip
+
+    # Older password-recovery links now open the React CMS form.
+    @legacy_password_reset path /accounts/password/reset /accounts/password/reset/
+    redir @legacy_password_reset https://app.{$DOMAIN}/login?resetPassword=1 302
+
     reverse_proxy backend:8000
 }
 
 # React CMS Editor - Frontend application for content editing
 app.{$DOMAIN} {
     encode gzip
+
+    # Handle these before /accounts/* reaches allauth's retired HTML pages.
+    @legacy_password_reset path /accounts/password/reset /accounts/password/reset/
+    redir @legacy_password_reset https://app.{$DOMAIN}/login?resetPassword=1 302
 
     # WebSocket connections to Django Channels
     handle /ws/* {
