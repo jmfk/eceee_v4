@@ -295,11 +295,21 @@ describe('PageRenderer', () => {
 
     it.each(['backgroundImage', 'background_image'])('renders a saved banner image object from %s without a precomputed URL', field => {
         const model = createPageRenderModel({ widgets: { main: [{ id: 'banner-background', type: 'easy_widgets.BannerWidget', config: {
-            banner_mode: 'header', header_content: 'TEXT',
+            banner_mode: 'header', header_content: '', text_content: '',
             [field]: { id: 'saved-media', imgproxy_base_url: 'https://imgproxy.example/worker.jpg', width: 800, height: 600 },
         } }] } })
         const { container } = render(<PageRenderer model={model} />)
         expect((container.querySelector('.banner-background') as HTMLElement).style.backgroundImage).toContain('https://imgproxy.example/worker.jpg')
+    })
+
+    it.each(['text', 'header'])('renders a %s banner with only a background color and no text', bannerMode => {
+        const banner = getRenderFixture('easy_widgets.BannerWidget')!
+        banner.config = { bannerMode, headerContent: '', textContent: '', backgroundColor: '#123456' }
+        const { container } = render(<PageRenderer model={createPageRenderModel({ widgets: { main: [banner] } })} />)
+
+        expect(container.querySelector('.banner-widget')).toHaveStyle({ backgroundColor: '#123456' })
+        expect(container.querySelector('.banner-text')).toBeEmptyDOMElement()
+        expect(container.querySelector(`.banner-body.mode-${bannerMode}`)).toBeInTheDocument()
     })
 
     it.each(['text', 'header'])('preserves named colors and text outlines in the %s banner render', bannerMode => {

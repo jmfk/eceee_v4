@@ -119,6 +119,33 @@ class BannerWidgetTests(SimpleTestCase):
                 self.assertIsNone(prepared[inactive_field])
         self.assertEqual(self.config, original)
 
+    def test_banners_render_without_text_for_background_only_and_image_only_content(self):
+        for mode, media in (
+            ("header", {}),
+            ("header", {"backgroundImage": {"file_url": "/background.jpg"}}),
+            ("text", {}),
+            ("text", {"image1": {"file_url": "/inline.jpg"}}),
+        ):
+            with self.subTest(mode=mode, media=media):
+                prepared = self.widget.prepare_template_context(
+                    {
+                        "bannerMode": mode,
+                        "headerContent": "",
+                        "textContent": "",
+                        "backgroundColor": "#123456",
+                        **media,
+                    }
+                )
+                with patch("file_manager.imgproxy.imgproxy_service.generate_url") as generate:
+                    generate.side_effect = lambda source_url, **kwargs: source_url
+                    html = render_to_string(self.widget.template_name, {"config": prepared})
+
+                self.assertIn('class="banner-widget ', html)
+                self.assertIn("background-color: #123456;", html)
+                self.assertIn(f"banner-body mode-{mode}", html)
+                if media:
+                    self.assertIn("/background.jpg" if mode == "header" else "/inline.jpg", html)
+
     def test_presentation_schema_and_existing_banners_default_to_no_outline(self):
         properties = BannerConfig.model_json_schema()["properties"]
         self.assertEqual(properties["textOutline"]["component"], "TextOutlineSelect")
