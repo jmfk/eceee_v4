@@ -83,3 +83,25 @@ export const applyWidgetUpdateToWidgetMap = (widgets = {}, updatedWidget) => {
         )
     }
 }
+
+// Keep editor-only location/context metadata, but read content from the current
+// version so a form remount after saving never restores its opening snapshot.
+export const getCurrentWidgetEditorData = (widgets = {}, editingWidget) => {
+    if (!editingWidget) return null
+
+    const widgetPath = editingWidget.widgetPath || editingWidget.context?.widgetPath
+    const slotName = editingWidget.slotName || editingWidget.slot || editingWidget.context?.slotName
+    const path = Array.isArray(widgetPath) && widgetPath.length >= 2
+        ? widgetPath
+        : [slotName, editingWidget.id]
+    let slots = widgets
+    let currentWidget
+
+    for (let index = 0; index < path.length; index += 2) {
+        currentWidget = slots?.[path[index]]?.find(widget => toId(widget.id) === toId(path[index + 1]))
+        if (!currentWidget) return editingWidget
+        slots = currentWidget.config?.slots
+    }
+
+    return { ...editingWidget, ...currentWidget }
+}
