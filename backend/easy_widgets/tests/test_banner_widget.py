@@ -37,6 +37,67 @@ class BannerWidgetTests(SimpleTestCase):
         self.assertTrue(properties["headerContent"]["hidden"])
         self.assertTrue(properties["textContent"]["hidden"])
 
+    def test_link_schema_roundtrips_the_existing_link_object_after_background_image(self):
+        properties = BannerConfig.model_json_schema()["properties"]
+        self.assertEqual(list(properties).index("link"), list(properties).index("backgroundImage") + 1)
+        self.assertEqual(properties["link"]["component"], "LinkInput")
+        self.assertEqual(properties["link"]["group"], "Content")
+        self.assertFalse(properties["link"]["showLabel"])
+        self.assertFalse(properties["link"]["showIsActive"])
+        link = {"type": "internal", "pageId": 42, "anchor": "papers", "targetBlank": True}
+        self.assertEqual(BannerConfig(link=link).model_dump(by_alias=True)["link"], link)
+        self.assertIsNone(BannerConfig().link)
+
+    def test_external_banner_link_preserves_text_links_and_new_tab(self):
+        prepared = self.widget.prepare_template_context(
+            {
+                "textContent": '<p>Body <a href="/details/">Details</a></p>',
+                "link": {"type": "external", "url": "https://eceee.org/", "label": "eceee", "targetBlank": True},
+            }
+        )
+        html = render_to_string(self.widget.template_name, {"config": prepared})
+        self.assertIn('class="banner-link" href="https://eceee.org/" aria-label="eceee"', html)
+        self.assertIn('target="_blank" rel="noopener noreferrer"', html)
+        self.assertIn('<a href="/details/">Details</a>', html)
+
+    def test_internal_banner_uses_the_existing_link_resolver(self):
+        link = {"type": "internal", "pageId": 42, "anchor": "papers"}
+        with patch(
+            "webpages.services.link_resolver._resolve_internal_link", return_value="/proceedings/#papers"
+        ) as resolve:
+            prepared = self.widget.prepare_template_context(
+                {"bannerMode": "header", "headerContent": "Heading", "link": link}
+            )
+        resolve.assert_called_once_with(link, None)
+        self.assertEqual(prepared["banner_link_url"], "/proceedings/#papers")
+        self.assertEqual(prepared["banner_link_label"], "Heading")
+
+    def test_empty_inactive_unresolved_and_unsafe_banner_links_are_not_rendered(self):
+        for link in (
+            None,
+            {},
+            {"type": "external", "url": "javascript:alert(1)"},
+            {"type": "external", "url": "java\nscript:alert(1)"},
+            {"type": "external", "url": "https://eceee.org/", "isActive": False},
+        ):
+            with self.subTest(link=link):
+                prepared = self.widget.prepare_template_context({"textContent": "Body", "link": link})
+                html = render_to_string(self.widget.template_name, {"config": prepared})
+                self.assertNotIn('class="banner-link"', html)
+
+    def test_custom_banner_markup_gets_the_same_link(self):
+        theme = SimpleNamespace(component_styles={"custom": {"template": "<h2>Custom heading</h2>"}})
+        html, _ = self.widget.render_with_style(
+            {
+                "componentStyle": "custom",
+                "headerContent": "Heading",
+                "link": {"type": "external", "url": "https://eceee.org/", "label": "eceee"},
+            },
+            theme,
+        )
+        self.assertIn("<h2>Custom heading</h2>", html)
+        self.assertIn('class="banner-link" href="https://eceee.org/"', html)
+
     def test_only_the_active_mode_image_reaches_the_public_template(self):
         original = deepcopy(self.config)
         for mode in ("text", "header"):

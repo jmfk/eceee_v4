@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { defaultTextOutlineStyles } from '../src/utils/textOutlineStyles'
 import { createCollaborativeEditorState, mockCmsApi, seedAuthenticatedSession } from './fixtures/apiMocks'
 import { openCmsPage, reloadCmsPage } from './fixtures/navigation'
+import { configurationSchema } from '../../backend/widget_contracts/index.mjs'
 
 const editorPath = '/pages/101/edit/content'
 
@@ -48,6 +49,46 @@ const saveCurrentVersion = async page => {
 }
 
 const getSavedVersion = editorState => editorState.savedVersions.at(-1)
+
+test('banner link toolbar and side panel share a link that survives save and reload', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  installErrorGuards(page)
+  const state = await mockCmsApi(page, { authenticated: true, pageEditor: true })
+  state.version.widgets.main.push({ id: 'linked-banner', type: 'easy_widgets.BannerWidget', config: {
+    bannerMode: 'header', headerContent: 'Proceedings banner', textContent: '',
+  } })
+  await page.route(/\/api\/v1\/webpages\/widget-types\/(?:\?.*)?$/, route => route.fulfill({ json:
+    ['Content', 'Headline', 'Banner'].map(name => ({ type: `easy_widgets.${name}Widget`, name, schema: {} })),
+  }))
+  await page.route('**/api/v1/webpages/widget-types/*/config-ui-schema/', route =>
+    route.fulfill({ json: { schema: configurationSchema('easy_widgets.BannerWidget') } }))
+  await page.route('**/api/v1/webpages/widget-types/*/validate/', route =>
+    route.fulfill({ json: { errors: {}, warnings: {} } }))
+  await openEditor(page, state)
+  const banner = page.locator('.banner-widget-editor')
+  await banner.hover()
+  await banner.getByRole('button', { name: 'Add banner link' }).click()
+  await page.getByRole('button', { name: 'External URL', exact: true }).click()
+  await page.getByPlaceholder('https://example.com').fill('https://www.eceee.org/proceedings/')
+  await page.getByRole('button', { name: 'Insert Link', exact: true }).click()
+  await expect(banner.getByRole('button', { name: 'Edit banner link' })).toBeFocused()
+  await saveCurrentVersion(page)
+  expect(getSavedVersion(state).widgets.main.find(widget => widget.id === 'linked-banner').config.link)
+    .toMatchObject({ type: 'external', url: 'https://www.eceee.org/proceedings/' })
+  await reloadCmsPage(page)
+  await page.getByTestId('page-widget-edit-easy-widgets-bannerwidget').click()
+  await expect(page.getByRole('button', { name: 'https://www.eceee.org/proceedings/', exact: true })).toBeVisible()
+  const background = page.getByText('Backgroundimage', { exact: true })
+  const linkLabel = page.getByText('Link', { exact: true })
+  await expect(background).toBeVisible()
+  await expect(linkLabel).toBeVisible()
+  expect((await linkLabel.boundingBox()).y).toBeGreaterThan((await background.boundingBox()).y)
+  await page.screenshot({ path: testInfo.outputPath('banner-link-panel.png') })
+  await page.getByTitle('Clear link', { exact: true }).click()
+  await expect(banner.getByRole('button', { name: 'Add banner link' })).toBeVisible()
+  await saveCurrentVersion(page)
+  expect(getSavedVersion(state).widgets.main.find(widget => widget.id === 'linked-banner').config.link).toBeNull()
+})
 
 test('content lists inside block containers survive saving and reload', async ({ page }) => {
   const state = await mockCmsApi(page, { authenticated: true, pageEditor: true })

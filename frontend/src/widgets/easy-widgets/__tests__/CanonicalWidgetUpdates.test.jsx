@@ -106,6 +106,16 @@ vi.mock('../../../components/media/MediaSelectModal', () => ({
     </div>
 }))
 
+vi.mock('../../../components/LinkPicker', () => ({
+    default: ({ isOpen, onSave, onClose, initialLink, currentPageId, currentSiteRootId, namespace }) => isOpen && <div role="dialog" aria-label="Banner link picker"
+        data-page={currentPageId} data-site={currentSiteRootId} data-namespace={namespace} data-link={JSON.stringify(initialLink)}>
+        <button onClick={() => { onSave({ action: 'insert', link: { type: 'internal', pageId: 42, anchor: 'papers' }, title: 'Proceedings' }); onClose() }}>Choose internal link</button>
+        <button onClick={() => { onSave({ action: 'insert', link: { type: 'external', url: 'https://example.com/' }, title: 'External page' }); onClose() }}>Choose external link</button>
+        <button onClick={() => { onSave({ action: 'remove' }); onClose() }}>Remove banner link</button>
+        <button onClick={onClose}>Cancel banner link</button>
+    </div>
+}))
+
 import HeadlineWidget from '../HeadlineWidget'
 import BannerWidget from '../BannerWidget'
 import HeroWidget from '../HeroWidget'
@@ -144,6 +154,47 @@ describe('canonical widget update ownership', () => {
         currentState = null
         vi.restoreAllMocks()
         vi.clearAllMocks()
+    })
+
+    it.each(['text', 'header'])('BannerWidget uses the shared picker for add, edit and remove in %s mode', async bannerMode => {
+        const onConfigChange = vi.fn()
+        const { container } = render(<BannerWidget mode="editor" widgetId="banner-link" slotName="main"
+            config={{ bannerMode, headerContent: 'Heading', textContent: '<p>Body</p>', backgroundColor: '#123456' }}
+            context={{ pageId: '101', siteRootId: '5', namespace: 'eceee' }} onConfigChange={onConfigChange} />)
+        const editor = latestRenderer()
+        fireEvent.click(screen.getByRole('button', { name: 'Add banner link' }))
+        const picker = screen.getByRole('dialog', { name: 'Banner link picker' })
+        expect(picker).toHaveAttribute('data-page', '101')
+        expect(picker).toHaveAttribute('data-site', '5')
+        expect(picker).toHaveAttribute('data-namespace', 'eceee')
+        fireEvent.click(screen.getByRole('button', { name: 'Choose internal link' }))
+        const internalLink = { type: 'internal', pageId: 42, anchor: 'papers', label: 'Proceedings', targetBlank: false, isActive: true }
+        expect(onConfigChange).toHaveBeenLastCalledWith(expect.objectContaining({ link: internalLink, backgroundColor: '#123456' }))
+        expect(screen.getByRole('button', { name: 'Edit banner link' })).toHaveFocus()
+        expect(container.querySelector('.banner-link')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Edit banner link' }))
+        expect(screen.getByRole('dialog')).toHaveAttribute('data-link', JSON.stringify(internalLink))
+        fireEvent.click(screen.getByRole('button', { name: 'Choose external link' }))
+        expect(onConfigChange.mock.calls.at(-1)[0].link.url).toBe('https://example.com/')
+        fireEvent.click(screen.getByRole('button', { name: 'Edit banner link' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Remove banner link' }))
+        expect(onConfigChange).toHaveBeenLastCalledWith(expect.objectContaining({ link: null }))
+        expect(screen.getByRole('button', { name: 'Add banner link' })).toBeVisible()
+        expect(latestRenderer()).toBe(editor)
+        expect(publishUpdateMock).not.toHaveBeenCalled()
+    })
+
+    it('BannerWidget reflects panel link changes and preserves the new-tab option when changing the destination', async () => {
+        const onConfigChange = vi.fn()
+        render(<BannerWidget mode="editor" widgetId="banner-panel-link" slotName="main"
+            config={{ textContent: 'Body' }} onConfigChange={onConfigChange} />)
+        const link = { type: 'external', url: 'https://eceee.org/', targetBlank: true, label: 'eceee' }
+        await act(async () => externalChangeCallbacks.find(item => item.componentId === 'bannerwidget-banner-panel-link')
+            .callback(stateWithWidget('banner-panel-link', 'main', { textContent: 'Body', link })))
+        fireEvent.click(screen.getByRole('button', { name: 'Edit banner link' }))
+        expect(screen.getByRole('dialog')).toHaveAttribute('data-link', JSON.stringify(link))
+        fireEvent.click(screen.getByRole('button', { name: 'Choose internal link' }))
+        expect(onConfigChange.mock.calls.at(-1)[0].link).toEqual(expect.objectContaining({ type: 'internal', targetBlank: true }))
     })
 
     it('HeaderWidget uses the same semantic root as public rendering', () => {

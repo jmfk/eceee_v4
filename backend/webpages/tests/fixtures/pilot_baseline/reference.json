@@ -22,6 +22,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": false,
           "textColor": "#000000",
           "textContent": "",
@@ -186,6 +187,20 @@
               },
               "group": "Layout",
               "order": 4
+            }
+          },
+          "link": {
+            "default": null,
+            "description": "Link for the whole banner",
+            "name": "link",
+            "required": false,
+            "type": "Optional",
+            "ui": {
+              "component": "LinkInput",
+              "group": "Content",
+              "order": 4,
+              "showIsActive": false,
+              "showLabel": false
             }
           },
           "showBorder": {
@@ -386,6 +401,25 @@
               "order": 4,
               "title": "Imagesize",
               "type": "string"
+            },
+            "link": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "component": "LinkInput",
+              "default": null,
+              "description": "Link for the whole banner",
+              "group": "Content",
+              "order": 4,
+              "showIsActive": false,
+              "showLabel": false,
+              "title": "Link"
             },
             "showBorder": {
               "component": "BooleanInput",
@@ -597,6 +631,25 @@
               "title": "Imagesize",
               "type": "string"
             },
+            "link": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "component": "LinkInput",
+              "default": null,
+              "description": "Link for the whole banner",
+              "group": "Content",
+              "order": 4,
+              "showIsActive": false,
+              "showLabel": false,
+              "title": "Link"
+            },
             "showBorder": {
               "component": "BooleanInput",
               "default": true,
@@ -662,6 +715,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": true,
           "textColor": "#000000",
           "textContent": "",
@@ -685,6 +739,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": true,
           "textColor": "#000000",
           "textContent": "",
@@ -708,6 +763,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": false,
           "textColor": "#123456",
           "textContent": "<h3>Pilot banner</h3><p>Banner body</p>",
@@ -731,6 +787,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": true,
           "textColor": "#000000",
           "textContent": "",
@@ -777,6 +834,7 @@
           "headerContent": "",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": false,
           "textColor": "#123456",
           "textContent": "<h3>Pilot banner</h3><p>Banner body</p>",
@@ -929,6 +987,25 @@
               "title": "Imagesize",
               "type": "string"
             },
+            "link": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "component": "LinkInput",
+              "default": null,
+              "description": "Link for the whole banner",
+              "group": "Content",
+              "order": 4,
+              "showIsActive": false,
+              "showLabel": false,
+              "title": "Link"
+            },
             "showBorder": {
               "component": "BooleanInput",
               "default": true,
@@ -995,6 +1072,7 @@
           "headerContent": "Snake banner",
           "image1": null,
           "imageSize": "square",
+          "link": null,
           "showBorder": true,
           "textColor": "#000000",
           "textContent": "",
@@ -3302,7 +3380,7 @@
     },
     "render-manifest": {
       "formatVersion": 2,
-      "sha256": "0d9ac233380e6bd18a462ec1ffa5395fd93775aa367da36766ea07b56d9383b9",
+      "sha256": "96a59903d76b0866ca3f0042e5c4139d24f8dd7611cff171b646102acc19e5cc",
       "types": [
         "easy_widgets.BannerWidget",
         "easy_widgets.BioWidget",

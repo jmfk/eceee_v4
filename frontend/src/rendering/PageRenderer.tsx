@@ -6,6 +6,7 @@ import { isThemeWidget } from './themeWidgets'
 import { normalizeCssName, RenderFailure, SafeHtml } from './primitives'
 import { renderMustache } from '../utils/mustacheRenderer'
 import { getBannerRenderConfig } from '../utils/bannerConfig'
+import { LinkedBanner } from './BannerLink'
 import type { RenderPageModel, RenderWidgetModel } from './types'
 import type { ThemeWidgetDocument } from './themeWidgets'
 import { normalizeLayoutDefinition, ThemeLayoutRender, validateLayoutDefinition } from './themeLayoutRenderer'
@@ -48,9 +49,12 @@ export const PageRenderer = ({ model }: { model: RenderPageModel }) => {
         let renderedOutput: ReactNode = output
         if (componentStyle?.template && String(componentStyle.template).trim() !== '{{passthru}}') {
             try {
-                const content = renderToStaticMarkup(output)
+                const content = renderToStaticMarkup(widget.type === 'easy_widgets.BannerWidget'
+                    ? <Widget widget={{ ...widget, config: { ...widget.config, link: null } }} context={context} renderWidgets={renderWidgets} />
+                    : output)
                 const template = String(componentStyle.template).replace(/\{\{\s*passthru\s*\}\}/g, '{{{passthru}}}')
                 renderedOutput = <SafeHtml html={renderMustache(template, { ...widget.config, content, passthru: content })} />
+                if (widget.type === 'easy_widgets.BannerWidget') renderedOutput = <LinkedBanner config={widget.config}>{renderedOutput}</LinkedBanner>
             } catch (error) {
                 console.error(`[render-layer] component style ${styleKey} failed`, error)
             }

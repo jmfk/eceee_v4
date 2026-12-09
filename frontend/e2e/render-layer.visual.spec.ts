@@ -70,6 +70,38 @@ const expectCanonicalStyles = async (page) => {
   await expect(page.locator('link[data-eceee-render-font]')).toHaveCount(1)
 }
 
+test('banner links cover the banner while text links and keyboard focus remain reachable', async ({ page }) => {
+  const theme = compileRenderStyles({})
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    await openRender(page, {
+      layout: 'main_layout', themeCss: theme.css, context: { preview: true },
+      slots: { main: [{ id: 'linked-banner', type: 'easy_widgets.BannerWidget', config: {
+        bannerMode: 'text', textContent: '<h3>Proceedings</h3><p><a href="/details/">Details</a></p>',
+        link: { type: 'external', url: 'https://www.eceee.org/', label: 'Visit eceee' },
+      } }] },
+    })
+    const banner = page.locator('.banner-widget')
+    const box = await banner.boundingBox()
+    const link = page.getByRole('link', { name: 'Visit eceee' })
+    const linkBox = await link.boundingBox()
+    expect(linkBox!.width).toBeCloseTo(box!.width, 0)
+    expect(linkBox!.height).toBeCloseTo(box!.height, 0)
+    await expect(link).toHaveAttribute('href', 'https://www.eceee.org/')
+    const details = page.getByRole('link', { name: 'Details', exact: true })
+    const detailsBox = await details.boundingBox()
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href'), {
+      x: detailsBox!.x + detailsBox!.width / 2, y: detailsBox!.y + detailsBox!.height / 2,
+    })).toBe('/details/')
+    await details.focus()
+    await details.press('Tab')
+    await expect(link).toBeFocused()
+    expect(await link.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid')
+    await link.press('Enter')
+    await expect(page).toHaveURL(/__render-frame$/)
+  }
+})
+
 test('background-only banners keep their height after the last text is cleared', async ({ page }) => {
   const theme = compileRenderStyles({})
   const banner = structuredClone(RENDER_WIDGET_FIXTURES['easy_widgets.BannerWidget'])
