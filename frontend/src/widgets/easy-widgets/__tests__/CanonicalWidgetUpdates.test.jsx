@@ -253,11 +253,21 @@ describe('canonical widget update ownership', () => {
         expect(banner).not.toHaveClass('container')
     })
 
-    it.each(['editor', 'preview'])('BannerWidget only renders the active mode image in %s mode', async (mode) => {
+    it.each(['text', 'header'])('BannerWidget renders a color-only %s banner without text in preview and display', bannerMode => {
+        const config = { bannerMode, headerContent: '', textContent: '', backgroundColor: '#123456' }
+        const { container, rerender } = render(<BannerWidget mode="preview" config={config} />)
+        expect(container.querySelector('.banner-widget')).toHaveStyle({ backgroundColor: '#123456' })
+        expect(container.querySelector('.banner-text')).toHaveTextContent(/^$/)
+
+        rerender(<BannerWidget mode="display" config={config} />)
+        expect(container.querySelector('.banner-widget')).toHaveStyle({ backgroundColor: '#123456' })
+    })
+
+    it.each(['editor', 'preview'])('BannerWidget only renders the active mode image in %s mode without text', async (mode) => {
         // jsdom drops image-set(), so also check the CSS value React assigns.
         const backgroundAssignments = vi.spyOn(CSSStyleDeclaration.prototype, 'backgroundImage', 'set')
         const config = {
-            bannerMode: 'text', textContent: '<p>Text banner</p>', headerContent: 'Header banner',
+            bannerMode: 'text', textContent: '', headerContent: '',
             image1: { url: '/inline.jpg' }, backgroundImage: { url: '/background.jpg' }
         }
         const { container } = render(<BannerWidget mode={mode} widgetId="banner-images" slotName="main"

@@ -604,15 +604,8 @@ const BannerWidget = ({
     }
 
     // Default rendering (no custom style)
-    const hasContent = configRef.current.headerContent || configRef.current.textContent || image1 || backgroundImage
-
     if (mode === 'editor') {
         return renderWithEditorControls(renderDefaultBanner())
-    }
-
-    // Preview mode
-    if (!hasContent) {
-        return null
     }
 
     return renderDefaultBanner()
