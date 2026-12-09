@@ -90,6 +90,77 @@ test('banner link toolbar and side panel share a link that survives save and rel
   expect(getSavedVersion(state).widgets.main.find(widget => widget.id === 'linked-banner').config.link).toBeNull()
 })
 
+test('open banner panel keeps the current link through publication and version changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  installErrorGuards(page)
+  const state = await mockCmsApi(page, { authenticated: true, pageEditor: true })
+  state.version.widgets.main.push({ id: 'linked-banner', type: 'easy_widgets.BannerWidget', config: {
+    bannerMode: 'header', headerContent: 'Proceedings banner', textContent: '',
+    link: { type: 'internal', pageId: 102, url: '/programme/', label: 'Programme' },
+  } })
+  await page.route(/\/api\/v1\/webpages\/widget-types\/(?:\?.*)?$/, route => route.fulfill({ json:
+    ['Content', 'Headline', 'Banner'].map(name => ({ type: `easy_widgets.${name}Widget`, name, schema: {} })),
+  }))
+  await page.route('**/api/v1/webpages/widget-types/*/config-ui-schema/', route =>
+    route.fulfill({ json: { schema: configurationSchema('easy_widgets.BannerWidget') } }))
+  await page.route('**/api/v1/webpages/widget-types/*/validate/', route =>
+    route.fulfill({ json: { errors: {}, warnings: {} } }))
+  await page.route('**/api/v1/webpages/pages/lookup/*', route =>
+    route.fulfill({ json: { title: 'Programme', path: '/programme/', isPublished: true } }))
+  await page.route('**/api/v1/webpages/pages/102/anchors/', route =>
+    route.fulfill({ json: { anchors: [] } }))
+  let liveVersion = null
+  let publications = 0
+  await page.route('**/api/v1/webpages/pages/101/workflow/', route => route.fulfill({ json: {
+    pageId: 101, state: liveVersion ? 'live' : 'notPublished',
+    editableVersion: liveVersion ? null : state.version,
+    liveVersion, scheduledVersion: null, hasUnpublishedChanges: !liveVersion,
+    legacyConflicts: { olderDraftCount: 0, additionalScheduledCount: 0 },
+  } }))
+  await page.route('**/api/v1/webpages/pages/101/working-copy/save/', async route => {
+    const body = route.request().postDataJSON()
+    state.version = { ...state.version, ...body, id: state.version.id + 1,
+      versionId: state.version.id + 1, updatedAt: new Date().toISOString(), editRevision: 1 }
+    state.savedVersions.push(structuredClone(state.version))
+    liveVersion = null
+    await route.fulfill({ json: { created: true, version: state.version } })
+  })
+  await page.route(/\/api\/v1\/webpages\/versions\/\d+\/(?:publish\/)?$/, async route => {
+    if (route.request().method() === 'POST') {
+      liveVersion = structuredClone(state.version)
+      publications += 1
+    }
+    await route.fulfill({ json: state.version })
+  })
+  await openEditor(page, state)
+  await page.getByTestId('page-widget-edit-easy-widgets-bannerwidget').click()
+  await expect(page.getByRole('button', { name: /Programme/ })).toBeVisible()
+  const banner = page.locator('.banner-widget-editor')
+  const publish = async () => {
+    await page.getByRole('button', { name: 'Publish changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish changes', exact: true }).click()
+    await expect(page.getByText('Changes published', { exact: true }).last()).toBeVisible()
+  }
+  await banner.hover()
+  await banner.getByRole('button', { name: 'Edit banner link' }).click()
+  await page.getByRole('button', { name: 'External URL', exact: true }).click()
+  await page.getByPlaceholder('https://example.com').fill('https://www.eceee.org/proceedings/')
+  await page.getByRole('button', { name: /^(Insert|Update) Link$/ }).click()
+  await publish()
+  expect(publications).toBe(1)
+  expect(liveVersion.widgets.main.find(widget => widget.id === 'linked-banner').config.link)
+    .toMatchObject({ type: 'external', url: 'https://www.eceee.org/proceedings/' })
+  await expect(page.getByRole('button', { name: 'https://www.eceee.org/proceedings/', exact: true })).toBeVisible()
+  await banner.hover()
+  await banner.getByRole('button', { name: 'Edit banner link' }).click()
+  await page.getByRole('button', { name: 'Remove Link', exact: true }).click()
+  await publish()
+  expect(publications).toBe(2)
+  expect(liveVersion.widgets.main.find(widget => widget.id === 'linked-banner').config.link).toBeNull()
+  await expect(page.getByText('No link set', { exact: true })).toBeVisible()
+  await expect(banner.getByRole('button', { name: 'Add banner link' })).toBeVisible()
+})
+
 test('content lists inside block containers survive saving and reload', async ({ page }) => {
   const state = await mockCmsApi(page, { authenticated: true, pageEditor: true })
   await openEditor(page, state)

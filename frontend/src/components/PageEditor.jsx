@@ -7,7 +7,7 @@
  * as published by MongoDB, Inc. See the LICENSE file for details.
  */
 
-import { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, forwardRef, useImperativeHandle } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -44,7 +44,7 @@ import {
     refreshAfterWorkingCopySave,
     getCanonicalWebpageDataForSave,
 } from '../utils/smartSaveUtils'
-import { applyWidgetUpdateToWidgetMap } from '../utils/pageEditorWidgetState'
+import { applyWidgetUpdateToWidgetMap, getCurrentWidgetEditorData } from '../utils/pageEditorWidgetState'
 import { saveWidgetEditorChanges } from '../utils/pageEditorWidgetSave'
 import { WIDGET_CHANGE_TYPES } from '../types/widgetEvents'
 import { useNotificationContext } from './NotificationManager'
@@ -437,6 +437,10 @@ const PageEditor = () => {
     const [widgetEditorOpen, setWidgetEditorOpen] = useState(false)
     const [editingWidget, setEditingWidget] = useState(null)
     const widgetEditorRef = useRef(null)
+    const currentEditingWidget = useMemo(
+        () => getCurrentWidgetEditorData(pageVersionData?.widgets || localWidgets, editingWidget),
+        [pageVersionData?.widgets, localWidgets, editingWidget]
+    )
 
     // WebSocket for real-time notifications
     const { activeEditors, clearStaleFlag, isLatestVersionUpdate } = usePageWebSocket(
@@ -2355,7 +2359,7 @@ const PageEditor = () => {
                         onClose={handleCloseWidgetEditor}
                         onSave={handleSaveWidget}
                         onRealTimeUpdate={handleRealTimeWidgetUpdate}
-                        widgetData={editingWidget}
+                        widgetData={currentEditingWidget}
                         isDocumentDirty={isDirty}
                         title={editingWidget ? `Edit ${getWidgetDisplayName(editingWidget.type)}` : 'Edit Widget'}
                         autoOpenSpecialEditor={true}
