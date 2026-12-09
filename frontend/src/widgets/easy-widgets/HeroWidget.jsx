@@ -80,9 +80,10 @@ const HeroWidget = ({
     }, [])
 
     // Subscribe to external changes via UDC
-    useExternalChanges(componentId, (state) => {
+    useExternalChanges(componentId, () => {
         if (!widgetId || !slotName) return
-        const widget = lookupWidget(state, widgetId, slotName, contextType, widgetPath)
+        // Notifications are queued: use current state so an older snapshot cannot undo typing.
+        const widget = lookupWidget(getState(), widgetId, slotName, contextType, widgetPath)
         const newConfig = widget?.config
         if (newConfig && hasWidgetContentChanged(configRef.current, newConfig)) {
             setConfig(newConfig)

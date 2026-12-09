@@ -133,6 +133,60 @@ const isEmptyContent = (content) => {
     return false
 }
 
+const selectionBlockTags = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'DIV'])
+const selectionLength = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent.length
+    const textLength = Array.from(node.childNodes).reduce((length, child) => length + selectionLength(child), 0)
+    // Keep positions on opposite sides of line and paragraph breaks distinct.
+    return textLength + (node.nodeName === 'BR' || selectionBlockTags.has(node.nodeName) ? 1 : 0)
+}
+
+// Logical text positions survive replacing DOM nodes; a saved Range does not.
+const captureTextSelection = (element) => {
+    const doc = element.ownerDocument
+    const selection = doc.getSelection()
+    if (!element.contains(doc.activeElement) || !selection?.rangeCount ||
+        !element.contains(selection.anchorNode) || !element.contains(selection.focusNode)) return null
+
+    const textOffset = (node, offset) => {
+        let position = node.nodeType === Node.TEXT_NODE
+            ? offset
+            : Array.from(node.childNodes).slice(0, offset).reduce((length, child) => length + selectionLength(child), 0)
+        for (let current = node; current !== element; current = current.parentNode) {
+            for (let sibling = current.previousSibling; sibling; sibling = sibling.previousSibling) {
+                position += selectionLength(sibling)
+            }
+        }
+        return position
+    }
+    return {
+        anchor: textOffset(selection.anchorNode, selection.anchorOffset),
+        focus: textOffset(selection.focusNode, selection.focusOffset)
+    }
+}
+
+const restoreTextSelection = (element, savedSelection) => {
+    if (!savedSelection) return
+    const doc = element.ownerDocument
+    const textPosition = (node, offset) => {
+        if (node.nodeType === Node.TEXT_NODE) return [node, Math.min(offset, node.textContent.length)]
+        for (let index = 0; index < node.childNodes.length; index++) {
+            const child = node.childNodes[index]
+            const length = selectionLength(child)
+            if (offset < length) {
+                return child.nodeName === 'BR' ? [node, index] : textPosition(child, offset)
+            }
+            offset -= length
+        }
+        // Content may have become shorter or empty.
+        return [node, node.childNodes.length]
+    }
+    doc.getSelection().setBaseAndExtent(
+        ...textPosition(element, savedSelection.anchor),
+        ...textPosition(element, savedSelection.focus)
+    )
+}
+
 /**
  * SimpleTextEditorRenderer class
  */
@@ -234,29 +288,36 @@ export class SimpleTextEditorRenderer {
     setContent(content) {
         if (!this.editorElement) return
 
-        // Check if content actually changed from current editor content
+        const isPlainText = this.options.mode === 'text-only' || this.options.mode === 'inline-plain'
+        const nextContent = isPlainText
+            ? stripHTML(content || '')
+            : this.options.allowedFormats
+                ? cleanRichHTML(content || '', this.options.allowedFormats)
+                : cleanInlineHTML(content || '')
+
+        // Compare normalized content so equivalent state echoes preserve DOM and undo.
         const currentContent = this.getContent()
-        if (content === currentContent) {
-            // No change needed
+        if (nextContent === currentContent) {
+            this.lastExternalContent = nextContent
             return
         }
+
+        const savedSelection = captureTextSelection(this.editorElement)
 
         // Mark as internal change to prevent onChange from triggering
         this.isInternalChange = true
 
-        if (this.options.mode === 'text-only' || this.options.mode === 'inline-plain') {
+        if (isPlainText) {
             // Plain text only
-            this.editorElement.textContent = stripHTML(content || '')
-        } else if (this.options.allowedFormats) {
-            // Inline rich with block-level tags - preserve allowed blocks
-            this.editorElement.innerHTML = cleanRichHTML(content || '', this.options.allowedFormats)
+            this.editorElement.textContent = nextContent
         } else {
-            // Inline rich without formats - only inline tags
-            this.editorElement.innerHTML = cleanInlineHTML(content || '')
+            this.editorElement.innerHTML = nextContent
         }
 
+        restoreTextSelection(this.editorElement, savedSelection)
+
         // Update last external content
-        this.lastExternalContent = content || ''
+        this.lastExternalContent = nextContent
 
         // Reset internal change flag after a tick
         setTimeout(() => {
