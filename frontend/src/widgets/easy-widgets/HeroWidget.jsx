@@ -283,14 +283,16 @@ const HeroWidget = ({
     // Update editor content when config changes externally (from UDC/widget form)
     useEffect(() => {
         if (mode === 'editor') {
+            // Input may have advanced since this render, before its passive effect runs.
+            const latestConfig = configRef.current
             if (headerEditorRef.current) {
-                headerEditorRef.current.updateConfig({ content: header, onChange: handleHeaderChange })
+                headerEditorRef.current.updateConfig({ content: latestConfig.header ?? '', onChange: handleHeaderChange })
             }
             if (beforeTextEditorRef.current) {
-                beforeTextEditorRef.current.updateConfig({ content: beforeText, onChange: handleBeforeTextChange })
+                beforeTextEditorRef.current.updateConfig({ content: latestConfig.beforeText ?? '', onChange: handleBeforeTextChange })
             }
             if (afterTextEditorRef.current) {
-                afterTextEditorRef.current.updateConfig({ content: afterText, onChange: handleAfterTextChange })
+                afterTextEditorRef.current.updateConfig({ content: latestConfig.afterText ?? '', onChange: handleAfterTextChange })
             }
         }
     }, [header, beforeText, afterText, mode, handleHeaderChange, handleBeforeTextChange, handleAfterTextChange])
