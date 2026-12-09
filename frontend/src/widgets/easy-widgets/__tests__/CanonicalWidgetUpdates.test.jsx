@@ -8,6 +8,7 @@ let bioRendererInstances = []
 let publishUpdateMock = vi.fn()
 let externalChangeCallbacks = []
 let currentTheme = null
+let currentState = null
 
 vi.mock('../SimpleTextEditorRenderer', () => ({
     SimpleTextEditorRenderer: vi.fn(function (container, options) {
@@ -78,7 +79,7 @@ vi.mock('../../../contexts/unified-data/context/UnifiedDataContext', () => ({
             externalChangeCallbacks.push({ componentId, callback })
         }),
         publishUpdate: publishUpdateMock,
-        getState: vi.fn(() => ({
+        getState: vi.fn(() => currentState || ({
             versions: {},
             metadata: { currentVersionId: 'version-1' }
         }))
@@ -140,6 +141,7 @@ describe('canonical widget update ownership', () => {
         externalChangeCallbacks = []
         publishUpdateMock = vi.fn()
         currentTheme = null
+        currentState = null
         vi.restoreAllMocks()
         vi.clearAllMocks()
     })
@@ -541,11 +543,12 @@ describe('canonical widget update ownership', () => {
         const widgetSubscription = externalChangeCallbacks.find(item => item.componentId === 'herowidget-hero-1')
 
         await act(async () => {
-            widgetSubscription.callback(stateWithWidget('hero-1', 'main', {
+            currentState = stateWithWidget('hero-1', 'main', {
                 header: 'External hero',
                 beforeText: '',
                 afterText: ''
-            }))
+            })
+            widgetSubscription.callback(currentState)
         })
 
         expect(onConfigChange).not.toHaveBeenCalled()
