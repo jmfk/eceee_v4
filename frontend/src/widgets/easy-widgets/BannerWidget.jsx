@@ -1,6 +1,6 @@
 import { useToggleValueFeedback } from './ToggleValueFeedback'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { FileText, Type, AlignLeft, ImagePlus, Layers, Square, RectangleHorizontal, Baseline, PaintBucket, ALargeSmall } from 'lucide-react'
+import { FileText, Type, AlignLeft, ImagePlus, Layers, Square, RectangleHorizontal, Baseline, PaintBucket, ALargeSmall, Link } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
 import { useUnifiedData } from '../../contexts/unified-data/context/UnifiedDataContext'
 import { useEditorContext } from '../../contexts/unified-data/hooks'
@@ -15,6 +15,8 @@ import { textOutlineOptions } from '../../utils/textOutlineStyles'
 import { getBannerRenderConfig, getBannerPresentationStyle } from '../../utils/bannerConfig'
 import ColorSelector from '../../components/theme/form-fields/ColorSelector'
 import Tooltip from '../../components/Tooltip'
+import LinkPicker from '../../components/LinkPicker'
+import { BannerLink, LinkedBanner } from '../../rendering/BannerLink'
 
 /**
  * EASY Banner Widget Component
@@ -58,6 +60,8 @@ const BannerWidget = ({
     // State for image edit modal
     const [showImageModal, setShowImageModal] = useState(false)
     const [editingField, setEditingField] = useState(null)
+    const [showLinkPicker, setShowLinkPicker] = useState(false)
+    const linkButtonRef = useRef(null)
 
     // Refs for editor renderers
     const contentEditorRef = useRef(null)
@@ -515,12 +519,13 @@ const BannerWidget = ({
                         </div>
                     )}
                 </div>
+                <BannerLink config={configRef.current} />
             </div>
         )
     }
 
     function renderWithEditorControls(content) {
-        if (mode !== 'editor') return content
+        if (mode !== 'editor') return usesCustomMarkup ? <LinkedBanner config={configRef.current}>{content}</LinkedBanner> : content
         const isHeader = bannerMode === 'header'
         const isRectangle = imageSize === 'rectangle'
         const buttonClassName = 'relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700'
@@ -547,6 +552,14 @@ const BannerWidget = ({
                         setShowImageModal(true)
                     }}>
                     {isHeader ? <Layers className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+                </button>
+                </Tooltip>
+                <Tooltip text={configRef.current.link ? 'Edit banner link' : 'Add banner link'}>
+                <button ref={linkButtonRef} type="button" className={buttonClassName}
+                    aria-label={configRef.current.link ? 'Edit banner link' : 'Add banner link'}
+                    title={configRef.current.link ? 'Edit banner link' : 'Add banner link'}
+                    onClick={() => setShowLinkPicker(true)}>
+                    <Link className="h-4 w-4" />
                 </button>
                 </Tooltip>
                 {!isHeader && <Tooltip text={`Change image shape to ${isRectangle ? 'Square' : 'Rectangle'}`}>
@@ -584,6 +597,25 @@ const BannerWidget = ({
             </div>
             <div className="relative z-0">{content}</div>
             {valueFeedback}
+            {showLinkPicker && <LinkPicker
+                isOpen
+                onClose={() => { setShowLinkPicker(false); linkButtonRef.current?.focus() }}
+                onSave={result => {
+                    if (result.action === 'remove') handlePresentationChange('link', null)
+                    else if (result.action === 'insert' && result.link) handlePresentationChange('link', {
+                        ...result.link,
+                        label: result.title || configRef.current.link?.label || '',
+                        targetBlank: configRef.current.link?.targetBlank ?? false,
+                        isActive: configRef.current.link?.isActive ?? true,
+                    })
+                }}
+                initialLink={configRef.current.link}
+                initialText=""
+                currentPageId={pageId}
+                currentSiteRootId={context?.siteRootId || context?.webpageData?.cachedRootId}
+                namespace={namespace || context?.namespace || 'default'}
+                showRemoveButton={Boolean(configRef.current.link)}
+            />}
             {showImageModal && editingField === (isHeader ? 'backgroundImage' : 'image1') && <MediaSelectModal
                 isOpen={showImageModal}
                 onClose={() => { setShowImageModal(false); setEditingField(null) }}
@@ -629,6 +661,7 @@ BannerWidget.defaultConfig = {
     headerContent: '',
     textContent: '',
     backgroundImage: null,
+    link: null,
     imageSize: 'square',
     image1: null,
     textColor: '#000000',

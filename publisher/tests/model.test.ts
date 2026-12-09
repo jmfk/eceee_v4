@@ -200,6 +200,34 @@ describe('public resolution', () => {
     expect(links[3]).not.toHaveProperty('publisherResolved');
   });
 
+  it('resolves banner picker links within the tenant snapshot and disables unpublished destinations', async () => {
+    const bannerReader: PageReader = {
+      ...reader,
+      version: async (id, at) => id === root.id ? version({ ...versions[root.id], widgets: { main: [
+        { id: 'local-banner', type: 'easy_widgets.BannerWidget', config: { textContent: 'Local', link: { type: 'internal', pageId: child.id, anchor: 'papers' } } },
+        { id: 'subsite-banner', type: 'easy_widgets.BannerWidget', config: { textContent: 'Subsite', link: { type: 'internal', page_id: '40' } } },
+        { id: 'draft-banner', type: 'easy_widgets.BannerWidget', config: { textContent: 'Draft', link: { type: 'internal', pageId: '42', resolvedUrl: '/stale/' } } },
+        { id: 'external-banner', type: 'easy_widgets.BannerWidget', config: { textContent: 'External', link: { type: 'external', url: 'https://external.example/', targetBlank: true } } },
+      ] } }) : reader.version(id, at),
+      publishedPageReferences: async (ids, tenant) => {
+        expect(tenant).toBe(root.tenant_id);
+        expect(ids).toEqual(expect.arrayContaining([child.id, '40', '42']));
+        return [
+          { id: child.id, cached_path: '/news/', root_id: root.id, root_hostnames: root.hostnames },
+          { id: '40', cached_path: '/', root_id: '40', root_hostnames: ['summerstudy.eceee.org'] },
+        ];
+      },
+    };
+    const model = await buildPublishedPageModel({ withSnapshot: async read => read(bannerReader) }, 'example.org', '/', new Date('2026-06-01'));
+    expect(model?.slots.main.map(widget => widget.config.link)).toMatchObject([
+      { resolvedUrl: '/news/#papers', isPublished: true },
+      { resolvedUrl: 'https://summerstudy.eceee.org/', isPublished: true },
+      { isActive: false, isPublished: false },
+      { type: 'external', url: 'https://external.example/', targetBlank: true },
+    ]);
+    expect(model?.slots.main[2].config.link).not.toHaveProperty('resolvedUrl');
+  });
+
   it('renders an exact theme special route before a CMS page at the same path', async () => {
     const specialTheme: Theme = {
       ...theme,

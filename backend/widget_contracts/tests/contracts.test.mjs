@@ -61,6 +61,20 @@ test('validation evaluates arbitrary content and nested fields and strips extras
     assert.ok(!Object.hasOwn(result.value.fields[0], 'extra'))
 })
 
+test('banner links preserve the shared picker object and appear after the background image', () => {
+    const schema = configurationSchema(type('Banner'))
+    const fields = Object.keys(schema.properties)
+    assert.equal(fields.indexOf('link'), fields.indexOf('backgroundImage') + 1)
+    assert.equal(schema.properties.link.component, 'LinkInput')
+    assert.equal(schema.properties.link.showLabel, false)
+    assert.equal(schema.properties.link.showIsActive, false)
+    const link = { type: 'internal', pageId: 42, anchor: 'papers', targetBlank: true }
+    const result = validateConfiguration(type('Banner'), { link })
+    assert.equal(result.valid, true)
+    assert.deepEqual(result.value.link, link)
+    assert.equal(schema.properties.link.default, null)
+})
+
 test('nested validation errors retain full locations, types, inputs and context', () => {
     const result = validateConfiguration(type('Forms'), { title: 'Different', fields: [{ name: '', label: 'x', type: 'invalid' }] })
     assert.equal(result.valid, false)
