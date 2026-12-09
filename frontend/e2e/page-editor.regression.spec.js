@@ -6,12 +6,25 @@ import { configurationSchema } from '../../backend/widget_contracts/index.mjs'
 
 const editorPath = '/pages/101/edit/content'
 
-const installErrorGuards = page => {
-  page.on('console', message => {
+const installErrorGuards = (page, { expectWorkingCopyConflict = false } = {}) => {
+  page.on('console', async message => {
     const isExpectedUnloadTelemetryError = message.text().startsWith(
       'ECEEE Analytics: Failed to flush events TypeError: Failed to fetch'
     )
-    if (message.type() === 'error' && !isExpectedUnloadTelemetryError) {
+    let isExpectedWorkingCopyConflict = false
+    if (expectWorkingCopyConflict && message.type() === 'error') {
+      const savePath = '/pages/101/working-copy/save/'
+      if (message.text().includes('409 (Conflict)') && message.location().url.endsWith(savePath)) {
+        isExpectedWorkingCopyConflict = true
+      } else if (message.text().startsWith('API Error:')) {
+        const error = await message.args()[1]?.evaluate(detail => ({
+          status: detail.originalError?.response?.status,
+          url: detail.originalError?.config?.url,
+        }))
+        isExpectedWorkingCopyConflict = error?.status === 409 && error?.url?.endsWith(savePath)
+      }
+    }
+    if (message.type() === 'error' && !isExpectedUnloadTelemetryError && !isExpectedWorkingCopyConflict) {
       throw new Error(`Console error: ${message.text()}`)
     }
   })
@@ -90,9 +103,9 @@ test('banner link toolbar and side panel share a link that survives save and rel
   expect(getSavedVersion(state).widgets.main.find(widget => widget.id === 'linked-banner').config.link).toBeNull()
 })
 
-test('open banner panel keeps the current link through publication and version changes', async ({ page }) => {
+test('open banner panel removes a published link after reordered server data without a manual conflict', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
-  installErrorGuards(page)
+  installErrorGuards(page, { expectWorkingCopyConflict: true })
   const state = await mockCmsApi(page, { authenticated: true, pageEditor: true })
   state.version.widgets.main.push({ id: 'linked-banner', type: 'easy_widgets.BannerWidget', config: {
     bannerMode: 'header', headerContent: 'Proceedings banner', textContent: '',
@@ -111,6 +124,8 @@ test('open banner panel keeps the current link through publication and version c
     route.fulfill({ json: { anchors: [] } }))
   let liveVersion = null
   let publications = 0
+  let removalConflicts = 0
+  let saveRequests = 0
   await page.route('**/api/v1/webpages/pages/101/workflow/', route => route.fulfill({ json: {
     pageId: 101, state: liveVersion ? 'live' : 'notPublished',
     editableVersion: liveVersion ? null : state.version,
@@ -119,6 +134,21 @@ test('open banner panel keeps the current link through publication and version c
   } }))
   await page.route('**/api/v1/webpages/pages/101/working-copy/save/', async route => {
     const body = route.request().postDataJSON()
+    saveRequests += 1
+    if (publications === 1 && removalConflicts === 0) {
+      removalConflicts += 1
+      const serverVersion = structuredClone(state.version)
+      const banner = serverVersion.widgets.main.find(widget => widget.id === 'linked-banner')
+      banner.config.link = Object.fromEntries(Object.entries(banner.config.link).reverse())
+      banner.config.headerContent = 'Server banner title'
+      serverVersion.editRevision += 1
+      state.version = serverVersion
+      return route.fulfill({ status: 409, json: {
+        error: 'version_conflict', message: 'The reviewed working version has changed.',
+        details: { serverVersion, serverRevision: serverVersion.editRevision },
+      } })
+    }
+    if (removalConflicts) expect(body.expectedRevision).toBe(state.version.editRevision)
     state.version = { ...state.version, ...body, id: state.version.id + 1,
       versionId: state.version.id + 1, updatedAt: new Date().toISOString(), editRevision: 1 }
     state.savedVersions.push(structuredClone(state.version))
@@ -156,7 +186,11 @@ test('open banner panel keeps the current link through publication and version c
   await page.getByRole('button', { name: 'Remove Link', exact: true }).click()
   await publish()
   expect(publications).toBe(2)
+  expect(removalConflicts).toBe(1)
+  expect(saveRequests).toBe(3)
   expect(liveVersion.widgets.main.find(widget => widget.id === 'linked-banner').config.link).toBeNull()
+  expect(liveVersion.widgets.main.find(widget => widget.id === 'linked-banner').config.headerContent).toBe('Server banner title')
+  await expect(page.getByRole('heading', { name: 'Resolve Conflicts', exact: true })).toHaveCount(0)
   await expect(page.getByText('No link set', { exact: true })).toBeVisible()
   await expect(banner.getByRole('button', { name: 'Add banner link' })).toBeVisible()
 })

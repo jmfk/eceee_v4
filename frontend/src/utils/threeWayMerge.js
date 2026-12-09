@@ -1,4 +1,5 @@
-const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+// JSON/JSONB round trips may reorder object keys; array order still matters.
+import { isEqual as equal } from 'lodash'
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
 const identity = value => isObject(value) ? (value.id ?? value._id ?? null) : null

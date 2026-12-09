@@ -6,6 +6,68 @@ import { applyConflictResolutions, detectPageConflicts } from '../conflictResolu
 const widget = (id, config = {}) => ({ id, type: 'Content', config })
 
 describe('threeWayMerge', () => {
+    const savedLink = {
+        type: 'external', label: 'https://www.eceee.org/', isActive: true,
+        targetBlank: false, url: 'https://www.eceee.org/',
+    }
+    const returnedLink = {
+        url: 'https://www.eceee.org/', type: 'external', label: 'https://www.eceee.org/',
+        isActive: true, targetBlank: false,
+    }
+
+    it.each([null, undefined])('merges link removal (%s) when the server only reorders object keys', removal => {
+        const result = mergeValue(savedLink, removal, returnedLink, ['config', 'link'])
+
+        expect(result.value).toBe(removal)
+        expect(result.diffs).toEqual([
+            expect.objectContaining({ localChanged: true, serverChanged: false, hasConflict: false }),
+        ])
+        expect(savedLink.url).toBe('https://www.eceee.org/')
+    })
+
+    it('merges server link removal when the local copy only reorders object keys', () => {
+        const result = mergeValue(savedLink, returnedLink, null, ['config', 'link'])
+
+        expect(result.value).toBeNull()
+        expect(result.diffs[0]).toMatchObject({ localChanged: false, serverChanged: true, hasConflict: false })
+    })
+
+    it('preserves independent server edits while removing a published banner link', () => {
+        const original = { widgets: { main: [widget('banner', { link: savedLink, color: 'red' })] } }
+        const local = { widgets: { main: [widget('banner', { link: null, color: 'red' })] } }
+        const server = { widgets: { main: [widget('banner', { color: 'blue', link: returnedLink })] } }
+        const result = detectPageConflicts({}, {}, {}, original, local, server)
+
+        expect(result.hasConflicts).toBe(false)
+        expect(result.canAutoMerge).toBe(true)
+        expect(result.mergedVersion.widgets.main[0].config).toEqual({ color: 'blue', link: null })
+        expect(original.widgets.main[0].config).toEqual({ link: savedLink, color: 'red' })
+        expect(server.widgets.main[0].config).toEqual({ color: 'blue', link: returnedLink })
+    })
+
+    it('allows widget deletion when the retained server widget only has reordered keys', () => {
+        const result = mergeValue([widget('banner', { link: savedLink })], [], [widget('banner', { link: returnedLink })])
+
+        expect(result.value).toEqual([])
+        expect(result.diffs.some(diff => diff.hasConflict)).toBe(false)
+    })
+
+    it('still conflicts when link removal races with a different server target', () => {
+        const result = mergeValue(savedLink, null, { ...returnedLink, url: 'https://www.eceee.org/about/' })
+
+        expect(result.diffs).toEqual([expect.objectContaining({ hasConflict: true, serverChanged: true })])
+    })
+
+    it('keeps array order and missing, null, and false values significant', () => {
+        for (const [original, local, server] of [
+            [['a', 'b'], null, ['b', 'a']],
+            [{ targetBlank: false }, null, {}],
+            [{ link: null }, null, {}],
+        ]) {
+            expect(mergeValue(original, local, server).diffs.some(diff => diff.hasConflict)).toBe(true)
+        }
+    })
+
     it('merges independent object leaves', () => {
         const result = mergeValue(
             { title: 'Before', settings: { color: 'red', size: 'm' } },
