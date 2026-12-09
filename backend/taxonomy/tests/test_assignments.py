@@ -1,7 +1,11 @@
+import uuid
+
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.urls import reverse
 from rest_framework.exceptions import ValidationError
+from rest_framework.test import APIClient
 
 from file_manager.models import MediaCollection, MediaFile
 from object_storage.models import ObjectInstance, ObjectTypeDefinition
@@ -432,3 +436,102 @@ def test_legacy_news_alias_cannot_reference_a_foreign_definition(scope):
     with pytest.raises(ValidationError, match="definition is missing"):
         replace_assignments(version, [str(term.pk)], owner)
     assert not ObjectInstance.objects.filter(tenant=definition.tenant, object_type=foreign_definition).exists()
+
+
+@pytest.mark.parametrize("endpoint", ["media-search", "mediafile-list", "mediacollection-list"])
+def test_media_search_by_canonical_ids_preserves_all_tag_matching(scope, resources, endpoint):
+    from taxonomy.models import ClassificationType
+
+    owner, member, _, definition = scope
+    hero = create(owner, definition, "hero")
+    other_type = ClassificationType.objects.create(
+        tenant=definition.tenant,
+        namespace=definition.namespace,
+        key="topic",
+        name="Topics",
+        allowed_uses=["media_files", "media_collections"],
+    )
+    other_hero = create(owner, other_type, "hero")
+    summer = create(owner, definition, "summer")
+    child = create(owner, definition, "child", parent_id=str(hero.pk))
+
+    matching = resources[3] if endpoint == "mediacollection-list" else resources[2]
+    replace_assignments(matching, [str(hero.pk), str(summer.pk)], member)
+
+    def image(slug, terms):
+        if endpoint == "mediacollection-list":
+            collection = MediaCollection.objects.create(
+                title=slug,
+                namespace=definition.namespace,
+                created_by=owner,
+                last_modified_by=owner,
+            )
+            replace_assignments(collection, [str(term.pk) for term in terms], member)
+            return collection
+        media = MediaFile.objects.create(
+            title=slug,
+            slug=slug,
+            original_filename=f"{slug}.jpg",
+            file_path=f"tests/{slug}.jpg",
+            file_size=100,
+            content_type="image/jpeg",
+            file_hash=uuid.uuid4().hex * 2,
+            file_type="image",
+            namespace=definition.namespace,
+            tenant=definition.tenant,
+            created_by=owner,
+            last_modified_by=owner,
+        )
+        replace_assignments(media, [str(term.pk) for term in terms], member)
+        return media
+
+    just_hero = image("one-tag", [hero])
+    same_name = image("same-name", [other_hero, summer])
+    descendant = image("descendant", [child, summer])
+    client = APIClient()
+    client.force_authenticate(member)
+    headers = {"HTTP_X_TENANT_ID": definition.tenant.identifier}
+    params = {
+        "namespace": definition.namespace.slug,
+        "classification_ids": [str(hero.pk), str(summer.pk)],
+        "classification_match": "all",
+        "include_descendants": "false",
+    }
+    url = reverse(f"api:file_manager:{endpoint}")
+
+    def ids(values):
+        response = client.get(url, values, **headers)
+        assert response.status_code == 200, response.data
+        return {row["id"] for row in response.data["results"]}
+
+    assert ids(params) == {str(matching.pk)}
+    assert ids({**params, "classification_ids": [str(other_hero.pk)]}) == {str(same_name.pk)}
+    assert ids({**params, "include_descendants": "true"}) == {str(matching.pk), str(descendant.pk)}
+    # Existing callers keep the default any-tag behavior.
+    assert ids({key: value for key, value in params.items() if key != "classification_match"}) == {
+        str(matching.pk),
+        str(just_hero.pk),
+        str(same_name.pk),
+        str(descendant.pk),
+    }
+    assert ids({**params, "classification_ids": [str(uuid.uuid4())]}) == set()
+
+
+@pytest.mark.parametrize("endpoint", ["media-search", "mediafile-list", "mediacollection-list"])
+def test_media_text_search_finds_canonical_tags_with_unrelated_image_titles(scope, resources, endpoint):
+    owner, member, _, definition = scope
+    hero = create(owner, definition, "hero")
+    media = resources[3] if endpoint == "mediacollection-list" else resources[2]
+    replace_assignments(media, [str(hero.pk)], member)
+    client = APIClient()
+    client.force_authenticate(member)
+    response = client.get(
+        reverse(f"api:file_manager:{endpoint}"),
+        {
+            "namespace": definition.namespace.slug,
+            "search" if endpoint == "mediacollection-list" else "text_search": "hero",
+        },
+        HTTP_X_TENANT_ID=definition.tenant.identifier,
+    )
+    assert response.status_code == 200, response.data
+    assert [row["id"] for row in response.data["results"]] == [str(media.pk)]

@@ -1,116 +1,83 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react'
+import React, { useState, useRef, useEffect, useId } from 'react'
 import { X, Hash, Search, Loader2, Tag, ListFilter } from 'lucide-react'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
-import { mediaApi } from '../../api'
+import { taxonomyApi } from '../../api/taxonomy'
+import { getCurrentTenantId } from '../../utils/tenant'
 
 const MediaSearchWidget = ({
     searchTerms = [],
     onChange,
     disabled = false,
     namespace,
+    classificationUse = 'media_files',
     placeholder = "Search by title or tags...",
     autoSearch = true, // Auto-trigger search after typing (debounced)
     autoSearchDelay = 500, // Delay in ms for auto-search (debounce)
     imageOrigin = null,
     onImageOriginChange
 }) => {
-    const getTextSearchValue = useCallback(
-        () => searchTerms.find(term => term.type === 'text')?.value || '',
-        [searchTerms]
-    )
-    const [inputValue, setInputValue] = useState(getTextSearchValue)
+    const textSearchValue = searchTerms.find(term => term.type === 'text')?.value || ''
+    const [inputValue, setInputValue] = useState(textSearchValue)
     const [showSuggestions, setShowSuggestions] = useState(false)
     const [selectedIndex, setSelectedIndex] = useState(-1)
     const [availableTags, setAvailableTags] = useState([])
-    const [isLoading, setIsLoading] = useState(false)
     const [isSearching, setIsSearching] = useState(false)
+    const [searchError, setSearchError] = useState('')
+    const suggestionsId = useId()
+    const tenant = getCurrentTenantId()
     const inputRef = useRef(null)
     const suggestionsRef = useRef(null)
-    const searchTimeoutRef = useRef(null)
     const autoSearchTimeoutRef = useRef(null)
+    const searchTermsRef = useRef(searchTerms)
+    searchTermsRef.current = searchTerms
 
-    // Debounced search function for server-side tag lookup
-    const searchTags = useCallback(async (searchQuery) => {
-        if (!namespace || disabled) return;
-
-        // Clear previous timeout
-        if (searchTimeoutRef.current) {
-            clearTimeout(searchTimeoutRef.current);
-        }
-
-        // Don't search for empty queries
-        if (!searchQuery.trim()) {
-            setAvailableTags([]);
-            setIsSearching(false);
-            return;
-        }
-
-        setIsSearching(true);
-
-        // Debounce the search by 300ms
-        searchTimeoutRef.current = setTimeout(async () => {
-            try {
-                const result = await mediaApi.tags.list({
-                    namespace,
-                    search: searchQuery.trim(),
-                    page_size: 20 // Limit results for performance
-                })();
-                const tags = result.results || result || [];
-                setAvailableTags(Array.isArray(tags) ? tags : []);
-            } catch (error) {
-                console.error('Failed to search media tags:', error);
-                setAvailableTags([]);
-            } finally {
-                setIsSearching(false);
-            }
-        }, 300);
-    }, [namespace, disabled]);
-
-    // Load initial tags when namespace changes (optional - could be removed if you want search-only)
+    // Use the same canonical taxonomy as media tagging. Ignore superseded responses.
     useEffect(() => {
-        const loadInitialTags = async () => {
-            if (!namespace || disabled) return;
+        let active = true
+        setAvailableTags([])
+        setSelectedIndex(-1)
+        setSearchError('')
+        setIsSearching(Boolean(namespace && !disabled))
+        if (!namespace || disabled) return
 
-            setIsLoading(true);
+        const timeout = setTimeout(async () => {
             try {
-                const result = await mediaApi.tags.list({
+                const result = await taxonomyApi.terms({
                     namespace,
-                    page_size: 10 // Just get a few popular tags initially
-                })();
-                const tags = result.results || result || [];
-                setAvailableTags(Array.isArray(tags) ? tags : []);
-            } catch (error) {
-                console.error('Failed to load initial media tags:', error);
-                setAvailableTags([]);
+                    use: classificationUse,
+                    status: 'approved',
+                    search: inputValue.trim(),
+                    page_size: 20,
+                    ordering: 'name',
+                })
+                if (active) setAvailableTags(result.results || [])
+            } catch {
+                if (active) setSearchError('Could not load tags. Change the search to try again.')
             } finally {
-                setIsLoading(false);
+                if (active) setIsSearching(false)
             }
-        };
+        }, inputValue.trim() ? 300 : 0)
+        return () => { active = false; clearTimeout(timeout) }
+    }, [namespace, tenant, classificationUse, disabled, inputValue])
 
-        loadInitialTags();
-    }, [namespace, disabled]);
-
-    // Cleanup timeout on unmount
+    // Cancel pending text searches when leaving this scope or unmounting.
     useEffect(() => {
         return () => {
-            if (searchTimeoutRef.current) {
-                clearTimeout(searchTimeoutRef.current);
-            }
             if (autoSearchTimeoutRef.current) {
                 clearTimeout(autoSearchTimeoutRef.current);
             }
         };
-    }, []);
+    }, [namespace, tenant, disabled]);
 
     useEffect(() => {
-        setInputValue(getTextSearchValue())
-    }, [getTextSearchValue])
+        setInputValue(textSearchValue)
+    }, [textSearchValue])
 
-    // Filter suggestions to exclude already selected search terms (case-insensitive)
+    // A text query matching a tag name must not hide that tag's suggestion.
     const suggestions = availableTags
         .filter(tag =>
             !searchTerms.some(term =>
-                term.value.toLowerCase() === tag.name.toLowerCase()
+                term.type === 'tag' && term.id === tag.id
             )
         )
         .slice(0, 10)
@@ -120,9 +87,6 @@ const MediaSearchWidget = ({
         setInputValue(value)
         setShowSuggestions(value.length > 0)
         setSelectedIndex(-1)
-
-        // Trigger server-side search for tag suggestions
-        searchTags(value)
 
         // Auto-search: trigger search when user types
         if (autoSearch) {
@@ -142,7 +106,7 @@ const MediaSearchWidget = ({
     // Trigger text search without creating a pill
     const triggerTextSearch = (text) => {
         // Get current tag terms (exclude text type)
-        const tagTerms = searchTerms.filter(term => term.type === 'tag')
+        const tagTerms = searchTermsRef.current.filter(term => term.type === 'tag')
 
         // Create new search terms array with tags plus new text (if any)
         const newSearchTerms = text.trim()
@@ -153,6 +117,14 @@ const MediaSearchWidget = ({
     }
 
     const handleKeyDown = (e) => {
+        if (e.key === 'Escape' && showSuggestions) {
+            e.preventDefault()
+            e.stopPropagation()
+            setShowSuggestions(false)
+            setSelectedIndex(-1)
+            return
+        }
+        if (e.key === 'Enter') clearTimeout(autoSearchTimeoutRef.current)
         if (!showSuggestions || isSearching) {
             if (e.key === 'Enter') {
                 e.preventDefault()
@@ -180,54 +152,47 @@ const MediaSearchWidget = ({
                 e.preventDefault()
                 if (selectedIndex >= 0 && selectedIndex < suggestions.length && suggestions[selectedIndex]) {
                     // Selected an existing tag - add as tag pill
-                    addTagTerm(suggestions[selectedIndex].name)
+                    addTagTerm(suggestions[selectedIndex])
                 } else {
                     // No selection, just search with text (don't add pill)
                     triggerTextSearch(inputValue.trim())
                 }
                 break
-            case 'Escape':
-                setShowSuggestions(false)
-                setSelectedIndex(-1)
-                break
         }
     }
 
-    const addTagTerm = (tagName) => {
-        if (!tagName) return
+    const addTagTerm = (tag) => {
+        if (!tag?.id) return
 
-        // Normalize tag name for comparison
-        const normalizedValue = tagName.trim()
-
-        // Check for duplicates (case-insensitive) in current tag terms
+        // Keep equal labels from different types independent.
         const isDuplicate = searchTerms.some(existingTerm =>
-            existingTerm.type === 'tag' && existingTerm.value.toLowerCase() === normalizedValue.toLowerCase()
+            existingTerm.type === 'tag' && existingTerm.id === tag.id
         )
         if (isDuplicate) return
 
         // Get current search terms
         const tagTerms = searchTerms.filter(term => term.type === 'tag')
-        const textTerms = searchTerms.filter(term => term.type === 'text')
 
         // Add new tag
         const newSearchTerms = [
             ...tagTerms,
-            { value: normalizedValue, type: 'tag' },
-            ...textTerms
+            { id: tag.id, value: tag.path || tag.name, type: 'tag' },
         ]
 
+        // The text was used to find this tag; it must not remain as another filter.
+        clearTimeout(autoSearchTimeoutRef.current)
         onChange(newSearchTerms)
-
-        // Don't clear input - keep text search active
+        setInputValue('')
         setShowSuggestions(false)
         setSelectedIndex(-1)
+        inputRef.current?.focus()
     }
 
     const removeSearchTerm = (termToRemove) => {
         if (termToRemove.type === 'tag') {
             // Remove tag pill
             const newSearchTerms = searchTerms.filter(term =>
-                !(term.type === 'tag' && term.value === termToRemove.value)
+                !(term.type === 'tag' && term.id === termToRemove.id)
             )
             onChange(newSearchTerms)
         }
@@ -235,7 +200,7 @@ const MediaSearchWidget = ({
     }
 
     const handleSuggestionClick = (tag) => {
-        addTagTerm(tag.name)
+        addTagTerm(tag)
     }
 
     // Close suggestions when clicking outside
@@ -244,7 +209,7 @@ const MediaSearchWidget = ({
             if (
                 suggestionsRef.current &&
                 !suggestionsRef.current.contains(event.target) &&
-                !inputRef.current.contains(event.target)
+                !inputRef.current?.contains(event.target)
             ) {
                 setShowSuggestions(false)
                 setSelectedIndex(-1)
@@ -282,12 +247,18 @@ const MediaSearchWidget = ({
                             <input
                                 ref={inputRef}
                                 type="text"
+                                role="combobox"
+                                aria-label={placeholder}
+                                aria-autocomplete="list"
+                                aria-expanded={showSuggestions && Boolean(inputValue.trim())}
+                                aria-controls={suggestionsId}
+                                aria-activedescendant={showSuggestions && selectedIndex >= 0 ? `${suggestionsId}-${selectedIndex}` : undefined}
                                 value={inputValue}
                                 onChange={handleInputChange}
                                 onKeyDown={handleKeyDown}
                                 className={`min-w-0 flex-1 rounded-lg border-0 bg-transparent ${imageOrigin !== null ? 'pl-2' : 'pl-9'} ${onImageOriginChange ? 'pr-10' : 'pr-3'} py-2 focus:outline-none focus:ring-0 disabled:opacity-50`}
-                                placeholder={isLoading ? "Loading tags..." : isSearching ? "Searching..." : placeholder}
-                                disabled={disabled || isLoading}
+                                placeholder={placeholder}
+                                disabled={disabled}
                             />
                             {onImageOriginChange && (
                                 <Menu>
@@ -314,6 +285,9 @@ const MediaSearchWidget = ({
                     {showSuggestions && inputValue.trim() && (
                         <div
                             ref={suggestionsRef}
+                            id={suggestionsId}
+                            role="listbox"
+                            aria-label="Matching tags"
                             className="absolute z-10 mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"
                         >
                             {/* Keep cached suggestions visible while fresh results load. */}
@@ -328,13 +302,16 @@ const MediaSearchWidget = ({
                             {suggestions.length > 0 && suggestions.map((tag, index) => (
                                 <button
                                     key={tag.id}
+                                    id={`${suggestionsId}-${index}`}
+                                    role="option"
+                                    aria-selected={index === selectedIndex}
                                     type="button"
                                     onClick={() => handleSuggestionClick(tag)}
                                     className={`w-full px-4 py-2 text-left hover:bg-gray-100 flex items-center ${index === selectedIndex ? 'bg-blue-50 text-blue-700' : 'text-gray-900'
                                         }`}
                                 >
                                     <Hash className="w-4 h-4 mr-2 text-blue-500" />
-                                    <span className="font-medium">{tag.name}</span>
+                                    <span className="font-medium">{tag.path || tag.name}</span>
                                     <Tag className="w-3 h-3 ml-2 text-blue-400" />
                                     {tag.usageCount > 0 && (
                                         <span className="ml-auto text-xs text-gray-500">
@@ -345,7 +322,7 @@ const MediaSearchWidget = ({
                             ))}
 
                             {/* Show no results message */}
-                            {!isSearching && suggestions.length === 0 && (
+                            {!isSearching && !searchError && suggestions.length === 0 && (
                                 <div className="px-4 py-3 text-center text-gray-500">
                                     <span className="text-sm">No matching tags found. Press Enter to search text.</span>
                                 </div>
@@ -358,9 +335,9 @@ const MediaSearchWidget = ({
             {/* Selected Tag Pills (text search stays in input field) */}
             {tagTerms.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                    {tagTerms.map((term, index) => (
+                    {tagTerms.map((term) => (
                         <span
-                            key={index}
+                            key={term.id}
                             className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800"
                         >
                             <Hash className="w-3 h-3 mr-1" />
@@ -380,15 +357,15 @@ const MediaSearchWidget = ({
                 </div>
             )}
 
+            {searchError && <p role="alert" className="text-xs text-red-600">{searchError}</p>}
+
             {/* Help Text */}
             <div className="text-xs text-gray-500 mt-1">
                 {disabled
                     ? "Search terms help filter your media files"
-                    : isLoading
-                        ? "Loading available tags..."
-                        : isSearching
-                            ? "Searching for tags..."
-                            : "Type to search files by text. Click tags to add filters (blue pills). Multiple tags work as AND filters."
+                    : isSearching
+                        ? "Searching for tags..."
+                        : "Type to search files by text. Click tags to add filters (blue pills). Multiple tags work as AND filters."
                 }
             </div>
         </div>

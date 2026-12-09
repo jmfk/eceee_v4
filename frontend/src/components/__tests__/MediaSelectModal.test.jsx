@@ -9,6 +9,9 @@ const collectionsApi = vi.hoisted(() => ({
     get: vi.fn(),
 }))
 
+const taxonomy = vi.hoisted(() => ({ terms: vi.fn(async () => ({ results: [] })) }))
+vi.mock('../../api/taxonomy', () => ({ taxonomyApi: taxonomy }))
+
 vi.mock('../../api', () => ({
     mediaCollectionsApi: collectionsApi,
     mediaApi: { tags: { list: vi.fn(() => async () => ({ results: [] })) } },
@@ -39,8 +42,23 @@ describe('MediaSelectModal', () => {
         )
         await user.type(screen.getByPlaceholderText('Search collections by name or tags...'), 'Summer')
         await waitFor(() => expect(collectionsApi.list).toHaveBeenCalledWith(expect.objectContaining({
-            namespace: 'main', search: 'Summer', tag_names: [],
+            namespace: 'main', search: 'Summer', classification_ids: [],
         })), { timeout: 1500 })
+    })
+
+    it('filters collections by canonical tag ID without keeping the suggestion text', async () => {
+        const user = userEvent.setup()
+        const tag = { id: 'a7307ab6-9375-4855-a29f-6d51b9ae1c2a', name: 'hero', path: 'Topics / hero' }
+        taxonomy.terms.mockImplementation(async ({ search }) => ({ results: search === 'hero' ? [tag] : [] }))
+        collectionsApi.list.mockImplementation(() => async () => ({ results: [] }))
+        render(<MediaSelectModal isOpen onClose={vi.fn()} onSelect={vi.fn()} namespace="main" />)
+        await user.click(screen.getByRole('button', { name: 'Select Collection' }))
+        await user.type(screen.getByRole('combobox'), 'hero')
+        await user.click(await screen.findByRole('option', { name: tag.path }))
+        expect(taxonomy.terms).toHaveBeenCalledWith(expect.objectContaining({ use: 'media_collections', search: 'hero' }))
+        await waitFor(() => expect(collectionsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
+            classification_ids: [tag.id], classification_match: 'all', include_descendants: false, search: undefined,
+        })))
     })
 
     it('hides empty collections in the picker until requested', async () => {

@@ -6,7 +6,7 @@ import CollectionThumbnailGrid from './CollectionThumbnailGrid';
 import MediaSearchWidget from './MediaSearchWidget';
 import { collectionEditorUrl, type PickerCollection } from './collectionEditorUrl';
 
-type SearchTerm = { type: 'text' | 'tag'; value: string };
+type SearchTerm = { type: 'text'; value: string } | { type: 'tag'; id: string; value: string };
 
 type CollectionPickerProps = {
     namespace?: string;
@@ -35,11 +35,12 @@ const CollectionPicker = ({ namespace, selectedId, onSelect }: CollectionPickerP
             setLoading(true);
             setError(false);
             const text = searchTerms.find(term => term.type === 'text')?.value;
-            const tagNames = searchTerms.filter(term => term.type === 'tag').map(term => term.value);
+            const tagIds = searchTerms.filter(term => term.type === 'tag').map(term => term.id);
             try {
                 const results = await fetchPaginatedResults(async page => {
                     const request = await mediaCollectionsApi.list({
-                        namespace, page, search: text, tag_names: tagNames,
+                        namespace, page, search: text, classification_ids: tagIds,
+                        classification_match: 'all', include_descendants: false,
                     });
                     return await request();
                 });
@@ -65,6 +66,7 @@ const CollectionPicker = ({ namespace, selectedId, onSelect }: CollectionPickerP
                     searchTerms={searchTerms}
                     onChange={setSearchTerms}
                     namespace={namespace}
+                    classificationUse="media_collections"
                     placeholder="Search collections by name or tags..."
                 />
             </div>

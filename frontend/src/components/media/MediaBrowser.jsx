@@ -159,7 +159,9 @@ const MediaBrowser = ({
 
             // Add tag searches (multiple allowed, work as AND)
             if (tagTerms.length > 0) {
-                params.tag_names = tagTerms.map(term => term.value);
+                params.classification_ids = tagTerms.map(term => term.id);
+                params.classification_match = 'all';
+                params.include_descendants = false;
             }
 
             // Apply file type filter from dropdown if specified

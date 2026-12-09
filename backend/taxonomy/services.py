@@ -510,6 +510,17 @@ def requested_classifications(request, queryset, relation):
     from rest_framework import serializers
 
     ids = [serializers.UUIDField().run_validation(value) for group in raw for value in group.split(",")]
+    if request.query_params.get("classification_match") == "all":
+        # Separate filters keep each selected identity (and its descendants) required.
+        for term_id in ids:
+            queryset = filter_classifications(
+                queryset,
+                relation,
+                [term_id],
+                tenant=request.tenant,
+                include_descendants=request.query_params.get("include_descendants", "true").lower() != "false",
+            )
+        return queryset
     return filter_classifications(
         queryset,
         relation,
