@@ -70,6 +70,31 @@ const expectCanonicalStyles = async (page) => {
   await expect(page.locator('link[data-eceee-render-font]')).toHaveCount(1)
 }
 
+test('background-only banners keep their height after the last text is cleared', async ({ page }) => {
+  const theme = compileRenderStyles({})
+  const banner = structuredClone(RENDER_WIDGET_FIXTURES['easy_widgets.BannerWidget'])
+  banner.config = {
+    bannerMode: 'header', headerContent: 'Temporary text', backgroundColor: '#123456',
+    backgroundImageUrl: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="800" height="140"%3E%3Crect width="100%25" height="100%25" fill="%23f0a000"/%3E%3C/svg%3E',
+  }
+  const renderModel = {
+    layout: 'main_layout', themeCss: theme.css, context: { preview: true },
+    slots: { main: [banner] },
+  }
+  await openRender(page, renderModel)
+  await expect(page.locator('.banner-text')).toHaveText('Temporary text')
+
+  banner.config.headerContent = ''
+  await openRender(page, renderModel)
+  await expect(page.locator('.banner-text')).toBeEmpty()
+  await expect(page.locator('.banner-widget')).toBeVisible()
+  await expect(page.locator('.banner-widget')).toHaveCSS('height', '140px')
+  await expect(page.locator('.banner-widget')).toHaveCSS('background-color', 'rgb(18, 52, 86)')
+  await expect(page.locator('.banner-background')).toBeVisible()
+  await expect(page.locator('.banner-background')).toHaveCSS('height', '140px')
+  await expect(page.locator('.banner-background')).toHaveCSS('background-image', /data:image\/svg\+xml/)
+})
+
 test('banner palette colors and outlines override theme typography in the render frame', async ({ page }) => {
   const theme = compileRenderStyles({ theme: {
     colors: { paper: '#ffffff', ocean: '#082f49' }, textOutlineStyles: defaultTextOutlineStyles(),

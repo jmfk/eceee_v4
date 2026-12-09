@@ -119,7 +119,6 @@ const BannerRender: WidgetRenderComponent = ({ widget }) => {
     const config = widget.config
     const mode = value(config, 'bannerMode', 'banner_mode') || 'text'
     const content = mode === 'header' ? value(config, 'headerContent', 'header_content') : value(config, 'textContent', 'text_content')
-    if (!content) return null
     const imageSize = value(config, 'imageSize', 'image_size') || 'square'
     const background = mode === 'header' && (value(config, 'backgroundImageUrl', 'background_image_url')
         || imageUrl(value(config, 'backgroundImage', 'background_image')))
