@@ -9,6 +9,7 @@ import { processNavigationItems } from '../utils/navigationItems'
 import { asArray, EmptyRender, formatDisplayDate, formatDisplayDateTime, imageUrl, ImageView, normalizeContentMediaHtml, PreviewLink, RenderFailure, SafeHtml, sanitizeHtml, TextWithBreaks, value } from './primitives'
 import { imageWidgetMediaItems, isImageCollectionReference } from '../utils/imageWidgetMedia'
 import { getBannerPresentationStyle } from '../utils/bannerConfig'
+import { BannerLink } from './BannerLink'
 import { normalizeWidget } from './adapters'
 import { emptyThemeWidgets } from './themeWidgets'
 import { themeColorValue } from './themeColorValue'
@@ -135,6 +136,7 @@ const BannerRender: WidgetRenderComponent = ({ widget }) => {
             <SafeHtml className="banner-text" html={content} />
             {mode === 'text' && image && <div className="banner-images"><img className="banner-image" src={image} srcSet={image2x ? `${image} 1x, ${image2x} 2x` : undefined} alt="" /></div>}
         </div>
+        <BannerLink config={config} />
     </div>
 }
 

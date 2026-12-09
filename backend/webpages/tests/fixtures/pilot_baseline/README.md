@@ -101,3 +101,7 @@ News page composition adds opt-in boxed News Detail and compact related Sidebar 
 News Flash stories without an image now omit the image element. Body copy has an extra 40px right inset inside the existing 30px card padding, while headlines retain the full content width; compact headings span the available width. Font sizes, 30px desktop padding, fixed heights, real images and loading/error cards retain their existing presentation. Only News Flash CSS and its catalog digest change; all 51 behavior observations and the other 25 widget entries are unchanged.
 
 Source-shaped focal news images update News Flash, Top News and Sidebar Top News CSS to use landscape or square frames and bounded focal crops. The complete catalog digest changes; all 51 frozen behavior observations and the other 23 widget entries remain unchanged. See ADR-0067.
+
+## Banner link contract revision
+
+PRD-0067 / ADR-0083 adds the optional Banner `link` object using the existing picker contract. The reference deliberately adds that field to Banner schema/UI observations and `link: null` to successful Banner validation responses, and updates the catalog digest for the stretched-link and keyboard-focus CSS. These are the only 12 semantic differences; the 51 request inputs, case digest, other widget contracts, and known Headline alias issue remain unchanged. Actual offline Django adapter observations on the isolated main-based banner source were compared with the Node adapter before applying these bounded reference edits.

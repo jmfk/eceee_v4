@@ -4,6 +4,7 @@ Banner widget implementation.
 
 import logging
 from typing import Type
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
@@ -117,7 +118,42 @@ class BannerWidget(BaseWidget):
 
         # Render template
         html = render_mustache(template_str, context)
+        link_context = self._banner_link_context(config)
+        if link_context:
+            from django.template.loader import render_to_string
+            from django.utils.html import format_html
+            from django.utils.safestring import mark_safe
+
+            link_html = render_to_string("easy_widgets/widgets/banner_link.html", {"config": link_context})
+            html = format_html(
+                '<div class="banner-link-container" style="position: relative;">{}{}</div>',
+                mark_safe(html),
+                mark_safe(link_html),
+            )
         return html, css
+
+    def _banner_link_context(self, config, request=None):
+        from django.utils.html import strip_tags
+
+        from webpages.services.link_resolver import resolve_link
+
+        link = config.get("link")
+        if not isinstance(link, dict) or any(
+            link.get(key) is False for key in ("isActive", "is_active", "isPublished", "is_published")
+        ):
+            return {}
+        href = resolve_link(link, request).strip()
+        try:
+            if not href or href == "#" or urlsplit(href).scheme.lower() not in ("", "http", "https", "mailto", "tel"):
+                return {}
+        except ValueError:
+            return {}
+        content = config.get("header_content") if config.get("banner_mode") == "header" else config.get("text_content")
+        return {
+            "banner_link_url": href,
+            "banner_link_label": link.get("label") or strip_tags(content or "").strip() or "Banner link",
+            "banner_link_target_blank": link.get("targetBlank", link.get("target_blank", False)),
+        }
 
     def prepare_template_context(self, config, context=None):
         """
@@ -129,6 +165,7 @@ class BannerWidget(BaseWidget):
         config = self._render_config(config)
         template_config = config.copy() if config else {}
         request = context.get("request") if context else None
+        template_config.update(self._banner_link_context(config, request))
 
         # Resolve links in rich text fields
         header_content = config.get("header_content", "")

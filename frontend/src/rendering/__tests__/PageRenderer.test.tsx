@@ -251,6 +251,48 @@ describe('PageRenderer', () => {
         expect(container.querySelector('.banner-image')).toBeNull()
     })
 
+    it.each(['text', 'header'])('renders a full-area banner link without nesting the %s text links', bannerMode => {
+        const model = createPageRenderModel({ widgets: { main: [{ id: 'linked-banner', type: 'easy_widgets.BannerWidget', config: {
+            bannerMode, headerContent: 'Heading', textContent: '<p>Body <a href="/details/">Details</a></p>',
+            link: { type: 'internal', pageId: 42, resolvedUrl: '/proceedings/#papers', label: 'Proceedings', targetBlank: true },
+        } }] } })
+        const { container } = render(<PageRenderer model={model} />)
+        const link = screen.getByRole('link', { name: 'Proceedings' })
+        expect(link).toHaveAttribute('href', '/proceedings/#papers')
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+        expect(link).toHaveClass('banner-link')
+        expect(container.querySelector('a a')).toBeNull()
+        if (bannerMode === 'text') expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/details/')
+    })
+
+    it.each([null, {}, { type: 'internal', pageId: 42 },
+        { type: 'internal', resolvedUrl: '/draft/', isPublished: false },
+        { type: 'external', url: 'https://example.com/', isActive: false },
+        { type: 'external', url: 'javascript:alert(1)' },
+        { type: 'external', url: 'java\nscript:alert(1)' },
+    ])('leaves a banner without an active safe destination unlinked: %j', link => {
+        const model = createPageRenderModel({ widgets: { main: [{ id: 'unlinked-banner', type: 'easy_widgets.BannerWidget', config: {
+            textContent: 'Banner body', link,
+        } }] } })
+        const { container } = render(<PageRenderer model={model} />)
+        expect(container.querySelector('.banner-link')).toBeNull()
+        expect(screen.getByText('Banner body')).toBeVisible()
+    })
+
+    it.each(['default', 'passthrough', 'custom', 'wrapped'])('keeps one external banner link with %s component markup', componentStyle => {
+        const model = createPageRenderModel({ widgets: { main: [{ id: 'custom-linked-banner', type: 'easy_widgets.BannerWidget', config: {
+            banner_mode: 'header', header_content: 'Heading', componentStyle,
+            link: { type: 'external', url: 'https://eceee.org/', label: 'eceee', target_blank: true },
+        } }] }, context: { componentStyles: {
+            passthrough: { template: '{{passthru}}' }, custom: { template: '<h2>Custom heading</h2>' }, wrapped: { template: '<section>{{{passthru}}}</section>' },
+        } } })
+        render(<PageRenderer model={model} />)
+        expect(screen.getAllByRole('link', { name: 'eceee' })).toHaveLength(1)
+        expect(screen.getByRole('link', { name: 'eceee' })).toHaveAttribute('href', 'https://eceee.org/')
+        expect(screen.getByRole('link', { name: 'eceee' })).toHaveAttribute('target', '_blank')
+    })
+
     it.each(['backgroundImage', 'background_image'])('renders a saved banner image object from %s without a precomputed URL', field => {
         const model = createPageRenderModel({ widgets: { main: [{ id: 'banner-background', type: 'easy_widgets.BannerWidget', config: {
             banner_mode: 'header', header_content: '', text_content: '',

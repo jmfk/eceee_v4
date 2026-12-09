@@ -288,6 +288,26 @@
           }
         },
         {
+          "name": "link",
+          "alias": "link",
+          "annotation": {
+            "nullable": {
+              "type": "dict"
+            }
+          },
+          "api_type": "Optional",
+          "description": "Link for the whole banner",
+          "schema_title": "Link",
+          "default": null,
+          "ui": {
+            "component": "LinkInput",
+            "showLabel": false,
+            "showIsActive": false,
+            "order": 4,
+            "group": "Content"
+          }
+        },
+        {
           "name": "text_color",
           "alias": "textColor",
           "annotation": {
