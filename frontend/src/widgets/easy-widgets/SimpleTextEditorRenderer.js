@@ -211,8 +211,6 @@ export class SimpleTextEditorRenderer {
 
         // Track last externally-provided content to prevent unnecessary updates
         this.lastExternalContent = options.content || ''
-        // Track whether we're currently processing an internal change
-        this.isInternalChange = false
 
         // Bind methods
         this.handleContentChange = this.handleContentChange.bind(this)
@@ -304,9 +302,6 @@ export class SimpleTextEditorRenderer {
 
         const savedSelection = captureTextSelection(this.editorElement)
 
-        // Mark as internal change to prevent onChange from triggering
-        this.isInternalChange = true
-
         if (isPlainText) {
             // Plain text only
             this.editorElement.textContent = nextContent
@@ -319,9 +314,8 @@ export class SimpleTextEditorRenderer {
         // Update last external content
         this.lastExternalContent = nextContent
 
-        // Reset internal change flag after a tick
+        // DOM assignments do not emit input. Never suppress the next real keystroke.
         setTimeout(() => {
-            this.isInternalChange = false
             // Update empty state after content is set
             this.updateEmptyState()
         }, 0)
@@ -390,11 +384,6 @@ export class SimpleTextEditorRenderer {
     handleContentChange() {
         // Update empty state
         this.updateEmptyState()
-
-        // Don't trigger onChange if this is an internal change (from setContent)
-        if (this.isInternalChange) {
-            return
-        }
 
         if (this.options.onChange) {
             const content = this.getContent()
