@@ -150,6 +150,11 @@ const PagePreview: React.FC<PagePreviewProps> = ({
             currentPath: (simulatedPath || webpageData?.cachedPath || webpageData?.cached_path || '/').split('?')[0],
             queryParams: previewQueryParams(simulatedPath),
             componentStyles: pageVersionData?.effectiveTheme?.componentStyles || pageVersionData?.effectiveTheme?.component_styles || {},
+            imageStyles: {
+                ...(effectiveTheme?.galleryStyles || effectiveTheme?.gallery_styles || {}),
+                ...(effectiveTheme?.carouselStyles || effectiveTheme?.carousel_styles || {}),
+                ...(effectiveTheme?.imageStyles || effectiveTheme?.image_styles || {}),
+            },
         },
     }), [layoutName, layoutDefinition, effectiveTheme?.breakpoints, localWidgets, pageVersionData, inheritedWidgets, slotInheritanceRules, compiledStyles, webpageData, pathVariables, simulatedPath]);
 

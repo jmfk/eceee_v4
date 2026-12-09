@@ -9,6 +9,36 @@ from webpages.utils.mustache_renderer import prepare_carousel_context, prepare_g
 
 
 class ImageWidgetTests(SimpleTestCase):
+    def test_title_is_optional_and_visible_in_the_editor(self):
+        field = ImageConfig.model_json_schema()["properties"]["title"]
+
+        self.assertTrue(field["editorPrimary"])
+        self.assertEqual(field["component"], "TextInput")
+        self.assertIsNone(ImageConfig().title)
+        self.assertEqual(ImageConfig(title="Our 2027 Partners").title, "Our 2027 Partners")
+        self.assertEqual(ImageConfig(title="").title, "")
+
+    def test_image_style_title_uses_widget_override_and_keeps_image_titles(self):
+        for prepare_context in (prepare_gallery_context, prepare_carousel_context):
+            for config, expected in (
+                ({}, "Style heading"),
+                ({"title": None}, "Style heading"),
+                ({"title": "Our 2027 Partners"}, "Our 2027 Partners"),
+                ({"title": ""}, ""),
+            ):
+                with self.subTest(renderer=prepare_context.__name__, config=config):
+                    result = prepare_context([{"title": "Image title"}], config, {"title": "Style heading"})
+                    self.assertEqual(result["title"], expected)
+                    self.assertEqual(result["images"][0]["title"], "Image title")
+
+            self.assertEqual(prepare_context([{}], {"title": "Our Partners"})["images"][0]["title"], "")
+
+    def test_image_style_variables_resolve_definition_defaults(self):
+        for prepare_context in (prepare_gallery_context, prepare_carousel_context):
+            with self.subTest(renderer=prepare_context.__name__):
+                result = prepare_context([], {}, {"title": {"type": "string", "default": "Our Partners"}})
+                self.assertEqual(result["title"], "Our Partners")
+
     def test_image_style_is_a_primary_editor_field(self):
         schema = ImageConfig.model_json_schema()
 

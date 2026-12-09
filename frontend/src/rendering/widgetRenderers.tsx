@@ -1,5 +1,6 @@
 import { EditorialListRender, EditorialDetailRender, editorialTemplate } from './EditorialRender'
 import React, { useEffect, useState } from 'react'
+import DOMPurify from 'isomorphic-dompurify'
 import { NewsFlashRender } from './NewsFlashRender'
 import { NewsImageFrame } from './NewsImage'
 import { newsDetailPresentation } from './newsDetailPresentation'
@@ -11,6 +12,7 @@ import { getBannerPresentationStyle } from '../utils/bannerConfig'
 import { normalizeWidget } from './adapters'
 import { emptyThemeWidgets } from './themeWidgets'
 import { themeColorValue } from './themeColorValue'
+import { prepareGalleryContext, renderMustache } from '../utils/mustacheRenderer'
 
 const ContentRender: WidgetRenderComponent = ({ widget }) => <div>
     <SafeHtml className={`content-widget${value(widget.config, 'variantClasses') ? ` ${value(widget.config, 'variantClasses')}` : ''}${value(widget.config, 'showBorder', 'show_border') ? ' border-enabled' : ''}`} html={normalizeContentMediaHtml(value(widget.config, 'content', 'html'))} />
@@ -171,7 +173,7 @@ const MediaView = ({ item, className }: { item: any, className: string }) => {
         : null
 }
 
-const ImageRender: WidgetRenderComponent = ({ widget }) => {
+const ImageRender: WidgetRenderComponent = ({ widget, context }) => {
     const config = widget.config
     const configuredMediaItems = asArray<any>(value(config, 'mediaItems', 'media_items'))
     const items = imageWidgetMediaItems(config, configuredMediaItems)
@@ -190,6 +192,28 @@ const ImageRender: WidgetRenderComponent = ({ widget }) => {
         const interval = window.setInterval(() => setCurrentIndex((index) => (index + 1) % items.length), autoPlayInterval * 1000)
         return () => window.clearInterval(interval)
     }, [autoPlay, autoPlayInterval, displayType, items.length])
+    const imageStyleKey = value(config, 'imageStyle', 'image_style')
+    const imageStyle = imageStyleKey && imageStyleKey !== 'default' ? context.imageStyles?.[imageStyleKey] : null
+    const imageStyleType = imageStyle?.styleType || value(config, 'displayType', 'display_type') || 'gallery'
+    if (imageStyle?.template && imageStyleType !== 'carousel' && items.length) {
+        const styledItems = items.map(item => ({
+            ...item,
+            url: item.src || item.url,
+            alt: item.alt || item.altText || item.alt_text || item.title || '',
+            srcset: item.srcSet || item.srcset || '',
+            displayWidth: item.displayWidth || item.width,
+            displayHeight: item.displayHeight || item.height,
+        }))
+        const styleConfig = {
+            ...config,
+            showCaptions: value(config, 'showCaptions', 'show_captions') ?? imageStyle.defaultShowCaptions,
+            enableLightbox: value(config, 'enableLightbox', 'enable_lightbox') ?? imageStyle.enableLightbox,
+        }
+        const templateContext = prepareGalleryContext(styledItems, styleConfig, imageStyle.variables || {}, imageStyle.lightboxConfig || {})
+        // Image-style templates need grid CSS that the legacy rich-text filter drops.
+        const html = String(DOMPurify.sanitize(renderMustache(imageStyle.template, templateContext), { ADD_ATTR: ['loading'] }))
+        return <div className="image-widget custom-style cms-content" dangerouslySetInnerHTML={{ __html: html }} />
+    }
     if ((displayType === 'gallery' || displayType === 'carousel') && items.length) {
         return <div className="image-widget cms-content" data-widget-type={displayType}>
             <div className={displayType === 'gallery' ? 'gallery-container' : 'carousel-container'}>

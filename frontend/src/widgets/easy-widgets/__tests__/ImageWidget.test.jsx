@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 let externalChangeCallbacks = []
 const imgproxyApi = vi.hoisted(() => ({ getUrl: vi.fn() }))
 const mediaCollectionsApi = vi.hoisted(() => ({ getFiles: vi.fn() }))
+const themeState = vi.hoisted(() => ({ currentTheme: null }))
 
 vi.mock('../../../hooks/useTheme', () => ({
-    useTheme: () => ({ currentTheme: null })
+    useTheme: () => themeState
 }))
 
 vi.mock('../../../contexts/unified-data/context/UnifiedDataContext', () => ({
@@ -66,10 +67,28 @@ const stateWithConfig = nextConfig => ({
 describe('ImageWidget', () => {
     beforeEach(() => {
         externalChangeCallbacks = []
+        themeState.currentTheme = null
         vi.useFakeTimers()
         vi.clearAllMocks()
         imgproxyApi.getUrl.mockImplementation(sourceUrl => Promise.resolve(`/imgproxy/resize:fit/${sourceUrl}`))
         mediaCollectionsApi.getFiles.mockImplementation(() => () => Promise.resolve({ results: [] }))
+    })
+
+    it('updates the custom image-style heading from unsaved widget settings', async () => {
+        vi.useRealTimers()
+        themeState.currentTheme = { imageStyles: { partners: {
+            template: '{{#title}}<h4 class="partner-images-heading">{{title}}</h4>{{/title}}{{#images}}<img src="{{url}}" title="{{title}}">{{/images}}',
+        } } }
+        const config = { imageStyle: 'partners', title: 'Our 2026 Partners', image: { url: '/partner.png', title: 'Partner logo' } }
+        const props = { mode: 'editor', widgetId: 'image-1', slotName: 'main' }
+        const { rerender } = render(<ImageWidget {...props} config={config} />)
+
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Our 2026 Partners' })).toBeVisible())
+        rerender(<ImageWidget {...props} config={{ ...config, title: 'Our 2027 Partners' }} />)
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Our 2027 Partners' })).toBeVisible())
+        expect(screen.getByRole('img')).toHaveAttribute('title', 'Partner logo')
+        rerender(<ImageWidget {...props} config={{ ...config, title: '' }} />)
+        await waitFor(() => expect(screen.queryByRole('heading')).toBeNull())
     })
 
     it('keeps randomized images in the same order across unrelated re-renders', async () => {

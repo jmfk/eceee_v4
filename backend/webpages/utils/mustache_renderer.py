@@ -109,6 +109,11 @@ def prepare_gallery_context(
     """
     from file_manager.imgproxy import imgproxy_service
 
+    style_vars = {
+        name: value.get("default") if isinstance(value, dict) and "default" in value else value
+        for name, value in (style_vars or {}).items()
+    }
+
     # Merge style imgproxy config with widget overrides
     final_imgproxy_config = {**(imgproxy_config or {})}
     if config.get("imgproxy_override"):
@@ -124,6 +129,7 @@ def prepare_gallery_context(
     for i, img in enumerate(images):
         img_copy = img.copy() if isinstance(img, dict) else {}
         img_copy["index"] = i
+        img_copy["title"] = img_copy.get("title") or ""
         img_copy["alt"] = (
             img_copy.get("alt") or img_copy.get("altText") or img_copy.get("alt_text") or img_copy.get("title") or ""
         )
@@ -277,6 +283,7 @@ def prepare_gallery_context(
         "lightboxNextIcon": lightbox_next_icon,
         "columns": style_vars.get("columns", 3) if style_vars else 3,
         **(style_vars or {}),
+        "title": config["title"] if config.get("title") is not None else (style_vars or {}).get("title", ""),
     }
 
 
@@ -296,6 +303,11 @@ def prepare_carousel_context(images, config, style_vars=None, imgproxy_config=No
     """
     from file_manager.imgproxy import imgproxy_service
 
+    style_vars = {
+        name: value.get("default") if isinstance(value, dict) and "default" in value else value
+        for name, value in (style_vars or {}).items()
+    }
+
     # Merge style imgproxy config with widget overrides
     final_imgproxy_config = {**(imgproxy_config or {})}
     if config.get("imgproxy_override"):
@@ -306,6 +318,7 @@ def prepare_carousel_context(images, config, style_vars=None, imgproxy_config=No
     for i, img in enumerate(images):
         img_copy = img.copy() if isinstance(img, dict) else {}
         img_copy["index"] = i
+        img_copy["title"] = img_copy.get("title") or ""
         img_copy["alt"] = (
             img_copy.get("alt") or img_copy.get("altText") or img_copy.get("alt_text") or img_copy.get("title") or ""
         )
@@ -391,6 +404,7 @@ def prepare_carousel_context(images, config, style_vars=None, imgproxy_config=No
         "autoPlayInterval": auto_play_interval,
         "randomize": randomize,
         **(style_vars or {}),
+        "title": config["title"] if config.get("title") is not None else (style_vars or {}).get("title", ""),
     }
 
 

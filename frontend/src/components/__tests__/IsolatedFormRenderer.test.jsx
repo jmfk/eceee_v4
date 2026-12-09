@@ -271,12 +271,13 @@ describe('IsolatedFormRenderer active prop ownership', () => {
                     ...baseWidget,
                     id: 'image-1',
                     type: 'easy_widgets.ImageWidget',
-                    config: { image: null, imageStyle: null, showCaptions: true }
+                    config: { image: null, imageStyle: null, title: 'Our 2026 Partners', showCaptions: true }
                 }}
                 initschema={{
                     properties: {
                         image: { type: 'object', group: 'Media' },
                         imageStyle: { type: 'string', group: 'Display Options', editorPrimary: true },
+                        title: { type: 'string', group: 'Content', editorPrimary: true },
                         showCaptions: { type: 'boolean', group: 'Override Settings' }
                     }
                 }}
@@ -293,6 +294,7 @@ describe('IsolatedFormRenderer active prop ownership', () => {
 
         expect(screen.getByRole('button', { name: 'Change image' })).toBeVisible()
         expect(screen.getByRole('button', { name: 'Change imageStyle' })).toBeVisible()
+        expect(screen.getByRole('button', { name: 'Change title' })).toBeVisible()
         expect(accordion).not.toHaveAttribute('open')
         expect(screen.getByRole('button', { name: 'Change showCaptions' })).not.toBeVisible()
 
